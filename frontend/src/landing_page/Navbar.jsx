@@ -3,15 +3,16 @@ import React from "react";
 function Navbar() {
   return (
     <nav
-      className="navbar navbar-expand-lg border-bottom"
-      style={{ backgroundColor: "#FFF" }}
+      className="navbar navbar-expand-lg border-bottom bg-white py-2"
     >
-      <div className="container-fluid px-4">
-        <a className="navbar-brand" href="/">
+      <div className="container px-lg-5">
+
+        <a className="navbar-brand d-flex align-items-center me-5" href="/">
           <img
             src="/media/images/tradesphereLogo.svg"
             alt="TradeSphere"
-            height="50"
+            height="48"
+            style={{ transform: "scale(1.3)" }}
           />
         </a>
 
@@ -27,11 +28,15 @@ function Navbar() {
           <span className="navbar-toggler-icon"></span>
         </button>
 
-        <div className="collapse navbar-collapse" id="navbarSupportedContent">
-          <ul className="navbar-nav ms-auto align-items-lg-center gap-lg-3">
+        <div
+          className="collapse navbar-collapse"
+          id="navbarSupportedContent"
+        >
+          <ul className="navbar-nav ms-auto align-items-lg-center gap-lg-4">
+
             <li className="nav-item">
               <a className="nav-link active" href="/">
-                Signup
+                Home
               </a>
             </li>
 
@@ -43,15 +48,16 @@ function Navbar() {
 
             <li className="nav-item">
               <a className="nav-link active" href="/pricing">
-                Product
+                Pricing
               </a>
             </li>
 
             <li className="nav-item">
               <a className="nav-link active" href="/login">
-                Pricing
+                Login
               </a>
             </li>
+
           </ul>
         </div>
       </div>
