@@ -187,7 +187,7 @@ function Footer() {
           </p>
         </div>
         <div className="border-top mt-4 pt-3 text-muted small text-center">
-          <p className="mb-2">© 2026 TradeSphere. All rights reserved.</p>
+          <p className="mb-2 legal-link">© 2026 TradeSphere. All rights reserved.</p>
 
           <div className="d-flex flex-wrap justify-content-center gap-3">
             <a

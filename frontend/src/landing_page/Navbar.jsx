@@ -1,20 +1,18 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 function Navbar() {
   return (
-    <nav
-      className="navbar navbar-expand-lg border-bottom bg-white py-2"
-    >
+    <nav className="navbar navbar-expand-lg border-bottom bg-white py-2 sticky-top">
       <div className="container px-lg-5">
-
-        <a className="navbar-brand d-flex align-items-center me-5" href="/">
+        <Link className="navbar-brand d-flex align-items-center me-5" to="/">
           <img
             src="/media/images/tradesphereLogo.svg"
             alt="TradeSphere"
             height="48"
             style={{ transform: "scale(1.3)" }}
           />
-        </a>
+        </Link>
 
         <button
           className="navbar-toggler"
@@ -28,36 +26,37 @@ function Navbar() {
           <span className="navbar-toggler-icon"></span>
         </button>
 
-        <div
-          className="collapse navbar-collapse"
-          id="navbarSupportedContent"
-        >
+        <div className="collapse navbar-collapse" id="navbarSupportedContent">
           <ul className="navbar-nav ms-auto align-items-lg-center gap-lg-4">
-
             <li className="nav-item">
-              <a className="nav-link active" href="/">
-                Home
-              </a>
+              <Link className="nav-link active" to="/signup">
+                Signup
+              </Link>
             </li>
 
             <li className="nav-item">
-              <a className="nav-link active" href="/about">
+              <Link className="nav-link active" to="/about">
                 About
-              </a>
+              </Link>
             </li>
 
             <li className="nav-item">
-              <a className="nav-link active" href="/pricing">
+              <Link className="nav-link active" to="/product">
+                Product
+              </Link>
+            </li>
+
+            <li className="nav-item">
+              <Link className="nav-link active" to="/pricing">
                 Pricing
-              </a>
+              </Link>
             </li>
 
             <li className="nav-item">
-              <a className="nav-link active" href="/login">
-                Login
-              </a>
+              <Link className="nav-link active" to="/support">
+                Support
+              </Link>
             </li>
-
           </ul>
         </div>
       </div>
