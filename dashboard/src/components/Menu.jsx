@@ -4,14 +4,20 @@ import { Link } from "react-router-dom";
 
 const Menu = () => {
   const [selectedMenu, setSelectedMenu] = useState(0);
-  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
 
   const handleMenuClick = (index) => {
     setSelectedMenu(index);
   };
 
-  const handleProfileClick = (index) => {
-    setIsProfileDropdownOpen(!isProfileDropdownOpen);
+  const handleProfileClick = async () => {
+    try {
+      await fetch("http://localhost:3002/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } finally {
+      window.location.replace("http://localhost:3001/login");
+    }
   };
 
   const menuClass = "menu";
@@ -19,7 +25,7 @@ const Menu = () => {
 
   return (
     <div className="menu-container">
-      <img src="/media/images/tradesphere-favicon.svg" style={{ width: "50px" }} />
+      <img src="/media/images/tradesphereLogo.svg" alt="TradeSphere Logo" style={{ width: "200px" }} />
       <div className="menus">
         <ul>
           <li>
@@ -90,10 +96,16 @@ const Menu = () => {
           </li>
         </ul>
         <hr />
-        <div className="profile" onClick={handleProfileClick}>
+        <button
+          className="profile"
+          onClick={handleProfileClick}
+          type="button"
+          aria-label="Log out"
+          style={{ background: "none", border: 0, padding: 0, font: "inherit" }}
+        >
           <div className="avatar">ZU</div>
-          <p className="username">USERID</p>
-        </div>
+          <p className="username">Log out</p>
+        </button>
       </div>
     </div>
   );
