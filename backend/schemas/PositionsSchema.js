@@ -1,6 +1,7 @@
 const { Schema } = require("mongoose");
 
 const PositionsSchema = new Schema({
+    userId: { type: Schema.Types.ObjectId, index: true },
     product: String,
     name: String,
     qty: Number,

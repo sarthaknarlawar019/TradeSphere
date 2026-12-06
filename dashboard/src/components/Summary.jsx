@@ -2,70 +2,63 @@ import React from "react";
 import { Link } from "react-router-dom";
 import useDashboardData from "../useDashboardData";
 import { getHoldingsTotals, formatAmount } from "../holdingsTotals";
+import OrderTable from "./OrderTable";
+import "./PortfolioPages.css";
 
 const Summary = ({ user }) => {
-  const { data: holdings, loading, error } = useDashboardData("/allHoldings");
-  const { data: funds, loading: fundsLoading, error: fundsError } = useDashboardData("/funds");
-  const { invested, currentValue, profit, change } = getHoldingsTotals(holdings || []);
+  const holdings = useDashboardData("/allHoldings");
+  const funds = useDashboardData("/funds");
+  const orders = useDashboardData("/orders?limit=5");
+  const { invested, currentValue, profit, change } = getHoldingsTotals(holdings.data || []);
 
   return (
-    <>
-      <div className="username">
-        <h6>Hi, {user.name}!</h6>
-        <hr className="divider" />
-      </div>
+    <section className="original-overview" aria-labelledby="overview-title">
+      <h1 id="overview-title">Hi, {user.name}!</h1>
 
-      <div className="section">
-        <span>
-          <p>Paper funds</p>
-        </span>
-
-        <div className="data">
-          <div className="first">
-            {funds && <h3>₹{formatAmount(funds.balancePaise / 100)}</h3>}
-            {fundsLoading && <p role="status">Loading balance…</p>}
-            {fundsError && <p role="alert">Unable to load the paper balance.</p>}
-            <p>Available paper balance</p>
+      <section className="original-overview__section" aria-labelledby="overview-funds">
+        <h2 id="overview-funds">Funds</h2>
+        <div className="original-overview__data">
+          <div>
+            {funds.data && <strong>₹{formatAmount(funds.data.balancePaise / 100)}</strong>}
+            {funds.loading && <p role="status">Loading balance...</p>}
+            {funds.error && <p role="alert">Balance unavailable. <button type="button" className="workspace-text-button" onClick={funds.retry}>Retry</button></p>}
+            <p>Available balance</p>
           </div>
-          <hr />
-
-          <div className="second">
-            <Link to="/funds">Manage funds</Link>
-          </div>
+          <Link to="/funds" className="workspace-text-link">Manage funds</Link>
         </div>
-        <hr className="divider" />
-      </div>
+      </section>
 
-      <div className="section">
-        <span>
-          <p>{holdings ? `Holdings (${holdings.length})` : "Holdings"}</p>
-        </span>
-
-        {loading && <p role="status">Loading holdings…</p>}
-        {error && <p role="alert">Unable to load holdings. Please refresh the page to try again.</p>}
-        {holdings && (
-          <div className="data">
-            <div className="first">
-              <h3 className={profit < 0 ? "loss" : "profit"}>
-                {formatAmount(profit)} <small>{change}</small>
-              </h3>
-              <p>P&L</p>
+      <section className="original-overview__section" aria-labelledby="overview-holdings">
+        <h2 id="overview-holdings">Holdings{holdings.data && ` (${holdings.data.length})`}</h2>
+        {holdings.loading && <p role="status">Loading holdings...</p>}
+        {holdings.error && <p role="alert">Holdings unavailable. <button type="button" className="workspace-text-button" onClick={holdings.retry}>Retry</button></p>}
+        {holdings.data && (
+          <div className="original-overview__data">
+            <div>
+              <strong className={profit < 0 ? "down" : profit > 0 ? "up" : undefined}>
+                {profit < 0 ? "−" : ""}₹{formatAmount(Math.abs(profit))} <small>{change}</small>
+              </strong>
+              <p>Unrealized P&amp;L</p>
             </div>
-            <hr />
-
-            <div className="second">
-              <p>
-                Current Value <span>{formatAmount(currentValue)}</span>
-              </p>
-              <p>
-                Investment <span>{formatAmount(invested)}</span>
-              </p>
-            </div>
+            <dl>
+              <div><dt>Current value</dt><dd>₹{formatAmount(currentValue)}</dd></div>
+              <div><dt>Investment</dt><dd>₹{formatAmount(invested)}</dd></div>
+            </dl>
           </div>
         )}
-        <hr className="divider" />
-      </div>
-    </>
+      </section>
+
+      <section className="original-overview__section portfolio-page" aria-labelledby="activity-title">
+        <div className="original-overview__activity">
+          <h2 id="activity-title">Recent orders</h2>
+          <Link to="/orders" className="workspace-text-link">View all orders</Link>
+        </div>
+        {orders.loading && <p role="status">Loading orders...</p>}
+        {orders.error && <p role="alert">Orders unavailable. <button type="button" className="workspace-text-button" onClick={orders.retry}>Retry</button></p>}
+        {orders.data?.length > 0 && <OrderTable orders={orders.data} label="Recent orders" />}
+        {orders.data?.length === 0 && <p className="workspace-muted">Your orders will appear here.</p>}
+      </section>
+    </section>
   );
 };
 

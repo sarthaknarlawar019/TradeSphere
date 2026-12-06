@@ -7,6 +7,9 @@ const OrdersSchema = new Schema({
     qty: Number,
     price: Number,
     mode: String,
+  filled: Boolean,
+  realizedPaise: Number,
+  createdAt: Date,
 });
 
 OrdersSchema.index(

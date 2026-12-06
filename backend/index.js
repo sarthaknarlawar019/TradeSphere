@@ -13,6 +13,7 @@ const { PositionsModel } = require("./model/PositionsModels");
 const { OrdersModel } = require("./model/OrdersModels");
 const { UsersModel } = require("./model/UsersModels");
 const fundsRouter = require("./routes/funds");
+const paperTradingRouter = require("./routes/paperTrading");
 
 const PORT = process.env.PORT || 3002;
 const url = process.env.MONGO_URL;
@@ -32,10 +33,12 @@ const cookieOptions = {
 
 const app = express();
 
-app.use(cors({
-  origin: allowedOrigins,
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
 
 app.use((req, res, next) => {
   const origin = req.get("Origin");
@@ -250,7 +253,10 @@ const normalizeEmail = (email) =>
 
 app.get("/verify-token", verifyToken, (req, res) => {
   const { user } = req;
-  res.json({ valid: true, user: { id: user.id, name: user.name, email: user.email } });
+  res.json({
+    valid: true,
+    user: { id: user.id, name: user.name, email: user.email },
+  });
 });
 
 app.post("/logout", (req, res) => {
@@ -262,14 +268,22 @@ app.post("/signup", async (req, res) => {
   const { name, email, password } = req.body || {};
   const normalizedEmail = normalizeEmail(email);
 
-  if (typeof name !== "string" || !name.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
-      typeof password !== "string" || !password.trim()) {
-    return res.status(400).json({ message: "Enter a name, valid email address, and password." });
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+    typeof password !== "string" ||
+    !password.trim()
+  ) {
+    return res
+      .status(400)
+      .json({ message: "Enter a name, valid email address, and password." });
   }
 
   if (bcrypt.truncates(password)) {
-    return res.status(400).json({ message: "Password must be 72 bytes or fewer." });
+    return res
+      .status(400)
+      .json({ message: "Password must be 72 bytes or fewer." });
   }
 
   try {
@@ -294,7 +308,9 @@ app.post("/login", async (req, res) => {
   const normalizedEmail = normalizeEmail(email);
 
   if (!normalizedEmail || typeof password !== "string" || !password) {
-    return res.status(400).json({ message: "Enter your email address and password." });
+    return res
+      .status(400)
+      .json({ message: "Enter your email address and password." });
   }
 
   const user = await UsersModel.findOne({ email: normalizedEmail });
@@ -315,66 +331,9 @@ app.post("/login", async (req, res) => {
   });
 });
 
-app.get("/allHoldings", verifyToken, async (req, res) => {
-  let allHoldings = await HoldingsModel.find({});
-  res.json(allHoldings);
-});
-
-app.get("/allPositions", verifyToken, async (req, res) => {
-  let allPositions = await PositionsModel.find({});
-  res.json(allPositions);
-});
-
 app.use("/funds", verifyToken, fundsRouter);
-
-app.get("/orders", verifyToken, async (req, res) => {
-  const orders = await OrdersModel.find({ userId: req.user.id })
-    .select("name qty price mode")
-    .sort({ _id: -1 });
-  res.json(orders);
-});
-
-app.post("/newOrder", verifyToken, async (req, res) => {
-  const { name, qty, price, mode, clientOrderId } = req.body || {};
-  const quantity = typeof qty === "number" || typeof qty === "string" ? Number(qty) : NaN;
-  const orderPrice = typeof price === "number" || typeof price === "string" ? Number(price) : NaN;
-
-  if (typeof name !== "string" || !name.trim() ||
-      !Number.isSafeInteger(quantity) || quantity < 1 ||
-      !Number.isFinite(orderPrice) || orderPrice <= 0 ||
-      !["BUY", "SELL"].includes(mode)) {
-    return res.status(400).json({ message: "Enter a valid instrument, quantity, price, and order type." });
-  }
-
-  if (clientOrderId !== undefined &&
-      (typeof clientOrderId !== "string" || !/^[a-f\d-]{36}$/i.test(clientOrderId))) {
-    return res.status(400).json({ message: "Invalid order reference." });
-  }
-
-  const order = {
-    name: name.trim(),
-    qty: quantity,
-    price: orderPrice,
-    mode,
-  };
-  const userId = req.user.id;
-
-  if (clientOrderId) {
-    const savedOrder = await OrdersModel.findOneAndUpdate(
-      { userId, clientOrderId },
-      { $setOnInsert: order },
-      { upsert: true, returnDocument: "after" },
-    );
-
-    if (Object.keys(order).some((field) => savedOrder[field] !== order[field])) {
-      return res.status(409).json({ message: "This order reference is already in use." });
-    }
-  } else {
-    await OrdersModel.create({ userId, ...order });
-  }
-
-  res.send("Order Saved");
-});
+app.all(["/instruments", "/instruments/:symbol/history", "/allHoldings", "/allPositions", "/orders", "/newOrder"], verifyToken);
+app.use(paperTradingRouter);
 
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
@@ -389,15 +348,23 @@ app.use((err, req, res, next) => {
 
 async function start() {
   if (!url || !jwtSecret) {
-    throw new Error("Set MONGO_URL and JWT_SECRET in backend/.env before starting.");
+    throw new Error(
+      "Set MONGO_URL and JWT_SECRET in backend/.env before starting.",
+    );
   }
 
   await mongoose.connect(url, { serverSelectionTimeoutMS: 10000 });
-  await Promise.all([UsersModel.init(), OrdersModel.init()]);
-  app.listen(PORT, () => console.log(`API listening on port ${PORT}. MongoDB connected.`));
+  await Promise.all([UsersModel.init(), OrdersModel.init(), HoldingsModel.init(), PositionsModel.init()]);
+  app.listen(PORT, () =>
+    console.log(`API listening on port ${PORT}. MongoDB connected.`),
+  );
 }
 
 start().catch((err) => {
-  console.error(url && jwtSecret ? `Backend startup failed: ${err.name}. Check MongoDB connectivity and configuration.` : err.message);
+  console.error(
+    url && jwtSecret
+      ? `Backend startup failed: ${err.name}. Check MongoDB connectivity and configuration.`
+      : err.message,
+  );
   process.exit(1);
 });

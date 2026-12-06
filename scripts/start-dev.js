@@ -2,13 +2,12 @@ const { spawn } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
-const { setTimeout: delay } = require("node:timers/promises");
 
 const root = path.resolve(__dirname, "..");
 const apps = [
   { name: "Backend", directory: "backend", port: 3002, entry: "index.js", args: [] },
   ...[
-    { name: "Frontend", directory: "frontend", port: 3001 },
+    { name: "Frontend", directory: "frontend", port: 3001, openBrowser: true },
     { name: "Dashboard", directory: "dashboard", port: 3000 },
   ].map((app) => ({
     ...app,
@@ -30,20 +29,25 @@ function startApp(app) {
   const cwd = path.join(root, app.directory);
   const child = spawn(process.execPath, [path.join(cwd, app.entry), ...app.args], {
     cwd,
-    env: { ...process.env, PORT: String(app.port), BROWSER: "none" },
+    env: { ...process.env, PORT: String(app.port), BROWSER: app.openBrowser ? process.env.BROWSER || "" : "none" },
     stdio: "inherit",
   });
 
   children.add(child);
   child.once("error", (error) => {
     console.error(`${app.name} could not start: ${error.message}`);
-    stop(1);
+    if (app.directory !== "backend") stop(1);
+    else process.exitCode = 1;
   });
   child.once("exit", (code) => {
     children.delete(child);
     if (!stopping) {
       console.error(`${app.name} stopped${code === null ? "" : ` with code ${code}`}.`);
-      stop(1);
+      if (app.directory !== "backend") stop(1);
+      else {
+        process.exitCode = 1;
+        console.error("The home page is still available. Restart TradeSphere after restoring the API.");
+      }
     }
   });
 }
@@ -88,21 +92,7 @@ async function start() {
   }
   await Promise.all(apps.map(checkPort));
   if (stopping) return;
-  startApp(apps[0]);
-
-  for (let attempt = 0; attempt < 45 && !stopping; attempt += 1) {
-    const response = await fetch("http://localhost:3002/verify-token", {
-      signal: AbortSignal.timeout(1000),
-    }).catch(() => null);
-    if (!stopping && response?.status === 401) {
-      startApp(apps[1]);
-      startApp(apps[2]);
-      return;
-    }
-    await delay(500);
-  }
-
-  if (!stopping) throw new Error("The API did not become ready on port 3002. Check the backend output.");
+  for (const app of apps) startApp(app);
 }
 
 process.once("SIGINT", () => stop(0));

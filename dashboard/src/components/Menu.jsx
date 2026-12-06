@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import api, { loginUrl } from "../api";
 
 const menuItems = [
@@ -11,7 +11,10 @@ const menuItems = [
   ["/apps", "Apps"],
 ];
 
-const Menu = () => {
+export const initialsFor = (name) =>
+  name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase();
+
+const Menu = ({ user }) => {
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,32 +31,28 @@ const Menu = () => {
   };
 
   return (
-    <div className="menu-container">
-      <img src="/media/images/tradesphereLogo.svg" alt="TradeSphere Logo" style={{ width: "200px" }} />
-      <div className="menus">
-        <ul>
+    <>
+      <div className="workspace-header__inner">
+        <Link className="workspace-brand" to="/">
+          <img src="/media/images/tradesphereLogo.svg" alt="TradeSphere" />
+        </Link>
+        <nav className="workspace-nav" aria-label="Trading dashboard">
           {menuItems.map(([path, label]) => (
-            <li key={path}>
-              <NavLink to={path} end style={{ textDecoration: "none" }}>
-                {({ isActive }) => <p className={isActive ? "menu selected" : "menu"}>{label}</p>}
-              </NavLink>
-            </li>
+            <NavLink key={path} to={path} end>{label}</NavLink>
           ))}
-        </ul>
-        <hr />
-        <button
-          className="profile"
-          onClick={handleLogout}
-          type="button"
-          disabled={loggingOut}
-          style={{ background: "none", border: 0, padding: 0, font: "inherit" }}
-        >
-          <span className="avatar" aria-hidden="true">ZU</span>
-          <span className="username">{loggingOut ? "Logging out…" : "Log out"}</span>
-        </button>
-        {error && <p role="alert">{error}</p>}
+        </nav>
+        <div className="workspace-account">
+          <NavLink to="/profile" className="workspace-account__profile">
+            <span className="workspace-avatar" aria-hidden="true">{initialsFor(user.name)}</span>
+            Profile
+          </NavLink>
+          <button className="workspace-logout" type="button" onClick={handleLogout} disabled={loggingOut}>
+            {loggingOut ? "Logging out..." : "Log out"}
+          </button>
+        </div>
       </div>
-    </div>
+      {error && <p className="workspace-header__error" role="alert">{error}</p>}
+    </>
   );
 };
 

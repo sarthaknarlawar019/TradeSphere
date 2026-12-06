@@ -3,6 +3,7 @@ const { Schema } = require("mongoose");
 const PaperTransferSchema = new Schema({
   reference: String,
   type: String,
+  method: String,
   amountPaise: Number,
   createdAt: Date,
 }, { _id: false });

@@ -7,6 +7,7 @@ import Holdings from "./Holdings";
 
 import Orders from "./Orders";
 import Positions from "./Positions";
+import Profile from "./Profile";
 import Summary from "./Summary";
 import WatchList from "./WatchList";
 import { GeneralContextProvider } from "./GeneralContext";
@@ -15,9 +16,9 @@ const Dashboard = ({ user }) => {
   return (
     <div className="dashboard-container">
       <GeneralContextProvider>
-        <WatchList />
+        <WatchList key={user.id} userId={user.id} />
       </GeneralContextProvider>
-      <div className="content">
+      <main className="content workspace-content">
         <Routes>
           <Route path="/" element={<Summary user={user} />} />
           <Route path="/orders" element={<Orders />} />
@@ -25,9 +26,10 @@ const Dashboard = ({ user }) => {
           <Route path="/positions" element={<Positions />} />
           <Route path="/funds" element={<Funds />} />
           <Route path="/apps" element={<Apps />} />
+          <Route path="/profile" element={<Profile user={user} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </div>
+      </main>
     </div>
   );
 };

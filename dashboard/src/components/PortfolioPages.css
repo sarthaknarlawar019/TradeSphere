@@ -78,18 +78,27 @@
 }
 
 .portfolio-button {
-  padding: 0.5rem 0.85rem;
-  border: 1px solid #2363c5;
-  border-radius: 0.4rem;
-  background: #2363c5;
+  display: inline-flex;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--workspace-teal, #08756f);
+  border-radius: 0.5rem;
+  background: var(--workspace-teal, #08756f);
   color: #fff;
   font: inherit;
+  font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .portfolio-button--secondary {
   background: #fff;
-  color: #2363c5;
+  color: var(--workspace-teal, #08756f);
+}
+
+.portfolio-button:not(:disabled):hover {
+  filter: brightness(0.92);
 }
 
 .portfolio-button:disabled {
@@ -98,7 +107,7 @@
 }
 
 .portfolio-page :focus-visible {
-  outline: 2px solid #2363c5;
+  outline: 2px solid var(--workspace-teal, #08756f);
   outline-offset: 2px;
 }
 

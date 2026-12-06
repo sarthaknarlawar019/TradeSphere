@@ -1,170 +1,137 @@
-import React, { useState, useContext } from "react";
-
-import GeneralContext from "./GeneralContext";
-
-import { Tooltip, Grow } from "@mui/material";
-
+import React, { useContext, useState } from "react";
 import {
-  BarChartOutlined,
-  KeyboardArrowDown,
-  KeyboardArrowUp,
-  MoreHoriz,
+  BarChartOutlined, KeyboardArrowDown, KeyboardArrowUp, StarBorderRounded, StarRounded,
 } from "@mui/icons-material";
-
-import { watchlist } from "../data/data";
+import useDashboardData from "../useDashboardData";
+import { formatAmount } from "../holdingsTotals";
 import { DoughnutChart } from "./DoughnoutChart";
+import GeneralContext from "./GeneralContext";
+import "./WatchList.css";
 
-const labels = watchlist.map((subArray) => subArray["name"]);
+const colors = [
+  "#ff6384", "#36a2eb", "#ffce56", "#4bc0c0", "#9966ff",
+  "#ff9f40", "#6cb36c", "#8b9af4", "#e37ab2",
+];
 
-const WatchList = () => {
-  const data = {
-    labels,
-    datasets: [
-      {
-        label: "Price",
-        data: watchlist.map((stock) => stock.price),
-        backgroundColor: [
-          "rgba(255, 99, 132, 0.5)",
-          "rgba(54, 162, 235, 0.5)",
-          "rgba(255, 206, 86, 0.5)",
-          "rgba(75, 192, 192, 0.5)",
-          "rgba(153, 102, 255, 0.5)",
-          "rgba(255, 159, 64, 0.5)",
-        ],
-        borderColor: [
-          "rgba(255, 99, 132, 1)",
-          "rgba(54, 162, 235, 1)",
-          "rgba(255, 206, 86, 1)",
-          "rgba(75, 192, 192, 1)",
-          "rgba(153, 102, 255, 1)",
-          "rgba(255, 159, 64, 1)",
-        ],
-        borderWidth: 1,
-      },
-    ],
+const readFavorites = (storageKey) => {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(storageKey));
+    return Array.isArray(saved) ? saved.filter((name) => typeof name === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+const WatchList = ({ userId }) => {
+  const { data: instruments, loading, error, retry } = useDashboardData("/instruments", false);
+  const storageKey = `tradesphere:watchlist:${userId}`;
+  const [favorites, setFavorites] = useState(() => readFavorites(storageKey));
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [query, setQuery] = useState("");
+  const [tapped, setTapped] = useState(null);
+  const { openBuyWindow, openChart } = useContext(GeneralContext);
+  const visible = (instruments || []).filter(({ name }) =>
+    name.includes(query.trim().toUpperCase()) && (!favoritesOnly || favorites.includes(name)));
+
+  const toggleFavorite = (name) => {
+    const next = favorites.includes(name) ? favorites.filter((item) => item !== name) : [...favorites, name];
+    setFavorites(next);
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // Favorites remain available for this session if browser storage is disabled.
+    }
   };
 
-  // export const data = {
-  //   labels: ["Red", "Blue", "Yellow", "Green", "Purple", "Orange"],
-  // datasets: [
-  //   {
-  //     label: "# of Votes",
-  //     data: [12, 19, 3, 5, 2, 3],
-  //     backgroundColor: [
-  //       "rgba(255, 99, 132, 0.2)",
-  //       "rgba(54, 162, 235, 0.2)",
-  //       "rgba(255, 206, 86, 0.2)",
-  //       "rgba(75, 192, 192, 0.2)",
-  //       "rgba(153, 102, 255, 0.2)",
-  //       "rgba(255, 159, 64, 0.2)",
-  //     ],
-  //     borderColor: [
-  //       "rgba(255, 99, 132, 1)",
-  //       "rgba(54, 162, 235, 1)",
-  //       "rgba(255, 206, 86, 1)",
-  //       "rgba(75, 192, 192, 1)",
-  //       "rgba(153, 102, 255, 1)",
-  //       "rgba(255, 159, 64, 1)",
-  //     ],
-  //     borderWidth: 1,
-  //   },
-  // ],
-  // };
-
   return (
-    <div className="watchlist-container">
+    <aside className="watchlist-container trading-watchlist" id="watchlist" aria-label="Watchlist">
       <div className="search-container">
         <input
-          type="text"
-          name="search"
-          id="search"
-          placeholder="Search eg:infy, bse, nifty fut weekly, gold mcx"
+          id="instrument-search"
           className="search"
+          type="search"
+          aria-label="Search instruments"
+          placeholder="Search eg: INFY, TCS"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
         />
-        <span className="counts"> {watchlist.length} / 50</span>
+        {instruments && <span className="counts">{visible.length} / {instruments.length}</span>}
       </div>
+      <div className="watchlist-filters" role="group" aria-label="Watchlist filter">
+        <button type="button" aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)}>Watchlist</button>
+        <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(true)}>Favorites ({favorites.length})</button>
+        <span>Reference prices</span>
+      </div>
+      {loading && <p className="workspace-empty" role="status">Loading instruments...</p>}
+      {error && (
+        <p className="workspace-empty" role="alert">
+          Couldn’t load instruments. <button className="workspace-text-button" type="button" onClick={retry}>Retry</button>
+        </p>
+      )}
+      {instruments && !visible.length && (
+        <p className="workspace-empty" role="status">
+          {favoritesOnly && !favorites.length ? "Star an instrument to save it here." : "No matching instruments."}
+        </p>
+      )}
 
-      <ul className="list">
-        {watchlist.map((stock, index) => {
-          return <WatchListItem stock={stock} key={index} />;
+      <ul className="watchlist-rows">
+        {visible.map((stock) => {
+          const starred = favorites.includes(stock.name);
+          const tone = stock.isDown ? "down" : "up";
+          return (
+            <li key={stock.name} className={tapped === stock.name ? "watchlist-row--tapped" : undefined}>
+              <button
+                type="button"
+                className={`watchlist-symbol ${tone}`}
+                aria-label={`${stock.name} actions and chart`}
+                onClick={() => {
+                  if (window.matchMedia("(hover: none)").matches) {
+                    setTapped(tapped === stock.name ? null : stock.name);
+                  } else {
+                    openChart(stock);
+                  }
+                }}
+              >
+                {stock.name}
+              </button>
+              <div className={`watchlist-quote ${tone}`}>
+                <span>{stock.percent}</span>
+                {stock.isDown ? <KeyboardArrowDown fontSize="small" /> : <KeyboardArrowUp fontSize="small" />}
+                <span className="watchlist-price">₹{formatAmount(stock.price)}</span>
+              </div>
+              <div className="watchlist-row-actions">
+                <button className="buy" type="button" aria-label={`Buy ${stock.name}`} onClick={() => openBuyWindow(stock, "BUY")}>Buy</button>
+                <button className="sell" type="button" aria-label={`Sell ${stock.name}`} onClick={() => openBuyWindow(stock, "SELL")}>Sell</button>
+                <button className="action" type="button" title="Price chart" aria-label={`Analyze ${stock.name}`} onClick={() => openChart(stock)}>
+                  <BarChartOutlined fontSize="small" />
+                </button>
+                <button className="action watchlist-favorite" type="button" title="Favorite" aria-label={`Favorite ${stock.name}`} aria-pressed={starred} onClick={() => toggleFavorite(stock.name)}>
+                  {starred ? <StarRounded fontSize="small" /> : <StarBorderRounded fontSize="small" />}
+                </button>
+              </div>
+            </li>
+          );
         })}
       </ul>
 
-      <DoughnutChart data={data} />
-    </div>
+      {instruments?.length > 0 && (
+        <section className="watchlist-chart" aria-label="Watchlist price comparison">
+          <DoughnutChart
+            data={{
+              labels: instruments.map((stock) => stock.name),
+              datasets: [{
+                label: "Price (₹)",
+                data: instruments.map((stock) => stock.price),
+                backgroundColor: colors.map((color) => color + "80"),
+                borderColor: colors,
+                borderWidth: 1,
+              }],
+            }}
+          />
+        </section>
+      )}
+    </aside>
   );
 };
 
 export default WatchList;
-
-const WatchListItem = ({ stock }) => {
-  const [showWatchlistActions, setShowWatchlistActions] = useState(false);
-
-  const handleMouseEnter = (e) => {
-    setShowWatchlistActions(true);
-  };
-
-  const handleMouseLeave = (e) => {
-    setShowWatchlistActions(false);
-  };
-
-  return (
-    <li onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-      <div className="item">
-        <p className={stock.isDown ? "down" : "up"}>{stock.name}</p>
-        <div className="itemInfo">
-          <span className="percent">{stock.percent}</span>
-          {stock.isDown ? (
-            <KeyboardArrowDown className="down" />
-          ) : (
-            <KeyboardArrowUp className="down" />
-          )}
-          <span className="price">{stock.price}</span>
-        </div>
-      </div>
-      {showWatchlistActions && <WatchListActions stock={stock} />}
-    </li>
-  );
-};
-
-const WatchListActions = ({ stock }) => {
-  const generalContext = useContext(GeneralContext);
-
-  return (
-    <span className="actions">
-      <span>
-        <Tooltip
-          title="Buy (B)"
-          placement="top"
-          arrow
-          TransitionComponent={Grow}
-        >
-          <button className="buy" onClick={() => generalContext.openBuyWindow(stock, "BUY")}>Buy</button>
-        </Tooltip>
-        <Tooltip
-          title="Sell (S)"
-          placement="top"
-          arrow
-          TransitionComponent={Grow}
-        >
-          <button className="sell" onClick={() => generalContext.openBuyWindow(stock, "SELL")}>Sell</button>
-        </Tooltip>
-        <Tooltip
-          title="Analytics (A)"
-          placement="top"
-          arrow
-          TransitionComponent={Grow}
-        >
-          <button className="action">
-            <BarChartOutlined className="icon" />
-          </button>
-        </Tooltip>
-        <Tooltip title="More" placement="top" arrow TransitionComponent={Grow}>
-          <button className="action">
-            <MoreHoriz className="icon" />
-          </button>
-        </Tooltip>
-      </span>
-    </span>
-  );
-};

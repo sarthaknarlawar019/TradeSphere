@@ -1,9 +1,9 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
 function Navbar() {
   return (
-    <nav className="navbar navbar-expand-lg border-bottom bg-white py-2 sticky-top">
+    <nav className="navbar navbar-expand-lg border-bottom bg-white py-2 sticky-top site-nav" aria-label="Main navigation">
       <div className="container px-lg-5">
         <Link className="navbar-brand d-flex align-items-center me-5" to="/">
           <img
@@ -28,39 +28,13 @@ function Navbar() {
 
         <div className="collapse navbar-collapse" id="navbarSupportedContent">
           <ul className="navbar-nav ms-auto align-items-lg-center gap-lg-4">
+            {[["/about", "About"], ["/product", "Product"], ["/pricing", "Pricing"], ["/support", "Support"]].map(([path, label]) => (
+              <li className="nav-item" key={path}>
+                <NavLink className="nav-link" to={path}>{label}</NavLink>
+              </li>
+            ))}
             <li className="nav-item">
-              <Link className="nav-link active" to="/signup">
-                Signup
-              </Link>
-            </li>
-
-            <li className="nav-item">
-              <Link className="nav-link active" to="/about">
-                About
-              </Link>
-            </li>
-
-            <li className="nav-item">
-              <Link className="nav-link active" to="/product">
-                Product
-              </Link>
-            </li>
-
-            <li className="nav-item">
-              <Link className="nav-link active" to="/pricing">
-                Pricing
-              </Link>
-            </li>
-
-            <li className="nav-item">
-              <Link className="nav-link active" to="/support">
-                Support
-              </Link>
-            </li>
-            <li className="nav-item">
-              <Link className="nav-link active" to="/login">
-                Login
-              </Link>
+              <Link className="btn site-sign-in my-2 my-lg-0" to="/login">Sign in</Link>
             </li>
           </ul>
         </div>

@@ -12,6 +12,26 @@ code {
     monospace;
 }
 
+.site-nav .nav-link.active {
+  color: #08756f;
+  font-weight: 600;
+}
+
+.site-nav .site-sign-in {
+  --bs-btn-color: white;
+  --bs-btn-bg: #08756f;
+  --bs-btn-border-color: #08756f;
+  --bs-btn-hover-color: white;
+  --bs-btn-hover-bg: #075e59;
+  --bs-btn-hover-border-color: #075e59;
+  --bs-btn-focus-shadow-rgb: 8, 117, 111;
+  --bs-btn-active-color: white;
+  --bs-btn-active-bg: #075e59;
+  --bs-btn-active-border-color: #075e59;
+  padding-inline: 1.2rem;
+  font-weight: 600;
+}
+
 .legal-link:hover {
   color: #333 !important;
 }

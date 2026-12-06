@@ -6,7 +6,7 @@ import TopBar from "./TopBar";
 const Home = ({ user }) => {
   return (
     <>
-      <TopBar />
+      <TopBar user={user} />
       <Dashboard user={user} />
     </>
   );

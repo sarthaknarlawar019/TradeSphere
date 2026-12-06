@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import api from "./api";
 
-export default function useDashboardData(path) {
-  const { key } = useLocation();
+export default function useDashboardData(path, refreshOnNavigation = true) {
+  const location = useLocation();
+  const key = refreshOnNavigation ? location.key : null;
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
 

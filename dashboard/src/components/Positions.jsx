@@ -18,20 +18,19 @@ const Positions = () => {
   const { data: positions, loading, error, retry } = useDashboardData("/allPositions");
   const rows = (positions || []).map((position) => ({
     ...position,
-    marketValue: Number.isFinite(position.qty) && Number.isFinite(position.price)
-      ? Math.abs(position.qty * position.price) : NaN,
-    profit: [position.qty, position.price, position.avg].every(Number.isFinite)
-      ? position.qty * (position.price - position.avg) : NaN,
+    unrealized: position.unrealizedProfit ?? ([position.qty, position.price, position.avg].every(Number.isFinite)
+      ? position.qty * (position.price - position.avg) : NaN),
+    realized: position.realizedProfit ?? 0,
   }));
-  const netProfit = rows.reduce((total, row) => total + row.profit, 0);
-  const marketValue = rows.reduce((total, row) => total + row.marketValue, 0);
+  const unrealized = rows.reduce((total, row) => total + (Number.isFinite(row.unrealized) ? row.unrealized : 0), 0);
+  const realized = rows.reduce((total, row) => total + row.realized, 0);
 
   return (
     <section className="portfolio-page" aria-labelledby="positions-title">
       <header className="portfolio-page__header">
         <div>
           <h1 id="positions-title">Positions</h1>
-          <p>Review your stored positions and their profit and loss.</p>
+          <p>Unrealized P&amp;L uses the current quote. Realized P&amp;L uses the sale price and average cost.</p>
         </div>
       </header>
 
@@ -45,7 +44,7 @@ const Positions = () => {
       {positions && !rows.length && (
         <div className="portfolio-page__notice">
           <h2>No positions to display</h2>
-          <p>View your submitted orders to check your recent activity.</p>
+          <p>Place a buy order from the watchlist to open a position.</p>
           <Link to="/orders">View orders</Link>
         </div>
       )}
@@ -53,16 +52,16 @@ const Positions = () => {
         <>
           <div className="portfolio-stats">
             <div className="portfolio-stat">
-              <span>Positions</span>
-              <strong>{rows.length}</strong>
+              <span>Open positions</span>
+              <strong>{rows.filter((row) => row.qty !== 0).length}</strong>
             </div>
             <div className="portfolio-stat">
-              <span>Gross market value (₹)</span>
-              <strong>{formatPrice(marketValue)}</strong>
+              <span>Unrealized P&amp;L (₹)</span>
+              <strong className={valueClass(unrealized)}>{formatProfit(unrealized)}</strong>
             </div>
             <div className="portfolio-stat">
-              <span>Net P&amp;L (₹)</span>
-              <strong className={valueClass(netProfit)}>{formatProfit(netProfit)}</strong>
+              <span>Realized P&amp;L (₹)</span>
+              <strong className={valueClass(realized)}>{formatProfit(realized)}</strong>
             </div>
           </div>
           <div className="portfolio-table order-table" role="region" aria-label="Position details" tabIndex={0}>
@@ -70,24 +69,28 @@ const Positions = () => {
               <thead>
                 <tr>
                   <th scope="col">Instrument</th>
-                  <th scope="col">Product</th>
-                  <th scope="col">Qty.</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Bought</th>
+                  <th scope="col">Sold</th>
+                  <th scope="col">Open qty.</th>
                   <th scope="col">Avg. price (₹)</th>
-                  <th scope="col">LTP (₹)</th>
-                  <th scope="col">P&amp;L (₹)</th>
-                  <th scope="col">Day chg.</th>
+                  <th scope="col">Price (₹)</th>
+                  <th scope="col">Unrealized P&amp;L (₹)</th>
+                  <th scope="col">Realized P&amp;L (₹)</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((stock) => (
                   <tr key={stock._id}>
                     <td>{stock.name || "—"}</td>
-                    <td>{stock.product || "—"}</td>
+                    <td>{stock.qty === 0 ? "Closed" : "Open"}</td>
+                    <td>{stock.bought ?? "—"}</td>
+                    <td>{stock.sold ?? "—"}</td>
                     <td>{stock.qty ?? "—"}</td>
                     <td>{formatPrice(stock.avg)}</td>
                     <td>{formatPrice(stock.price)}</td>
-                    <td className={valueClass(stock.profit)}>{formatProfit(stock.profit)}</td>
-                    <td className={valueClass(Number.parseFloat(stock.day))}>{stock.day || "—"}</td>
+                    <td className={valueClass(stock.unrealized)}>{formatProfit(stock.unrealized)}</td>
+                    <td className={valueClass(stock.realized)}>{formatProfit(stock.realized)}</td>
                   </tr>
                 ))}
               </tbody>
