@@ -1,0 +1,56 @@
+name: TradeSphere Docker CI/CD
+
+on:
+  push:
+    branches:
+      - cicd
+  workflow_dispatch:
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate Docker tag
+        id: meta
+        run: echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            sarthak910/tradesphere-backend:latest
+            sarthak910/tradesphere-backend:${{ steps.meta.outputs.sha_short }}
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          build-args: |
+            REACT_APP_DASHBOARD_PORT=3001
+          tags: |
+            sarthak910/tradesphere-frontend:latest
+            sarthak910/tradesphere-frontend:${{ steps.meta.outputs.sha_short }}
+
+      - name: Build and push dashboard
+        uses: docker/build-push-action@v6
+        with:
+          context: ./dashboard
+          push: true
+          build-args: |
+            REACT_APP_FRONTEND_PORT=3000
+          tags: |
+            sarthak910/tradesphere-dashboard:latest
+            sarthak910/tradesphere-dashboard:${{ steps.meta.outputs.sha_short }}
