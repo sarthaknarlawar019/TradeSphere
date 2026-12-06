@@ -22,7 +22,7 @@ const Holdings = () => {
   if (error)
     return (
       <p role="alert">
-        Unable to load holdings. Please refresh the page to try again.
+        Unable to load holdings. Refresh the page to try again.
       </p>
     );
   if (!allHoldings.length) return <h3 className="title">Holdings (0)</h3>;
@@ -35,7 +35,7 @@ const Holdings = () => {
     labels,
     datasets: [
       {
-        label: "Stock Price",
+        label: "Simulated price (₹)",
         data: allHoldings.map((stock) => stock.price),
         backgroundColor: allHoldings.map(({ tickChange }) =>
           tickChange > 0
@@ -67,7 +67,7 @@ const Holdings = () => {
   return (
     <>
       <h3 className="title">Holdings ({allHoldings.length})</h3>
-      {stale && <p role="status">Showing the last available prices.</p>}
+      {stale && <p role="status">Showing the last available simulated prices.</p>}
 
       <div className="order-table">
         <table>

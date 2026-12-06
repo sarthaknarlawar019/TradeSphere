@@ -34,7 +34,7 @@ const WatchList = ({ market }) => {
           className="search"
           type="search"
           aria-label="Search instruments"
-          placeholder="Search eg: INFY, TCS"
+          placeholder="Search by symbol or name"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -44,22 +44,20 @@ const WatchList = ({ market }) => {
         <strong>Watchlist</strong>
         {instruments?.length > 0 && (
           <>
-            <span title="Orders are available weekdays from 9:15 AM to 3:30 PM IST">
-              {stale ? "Prices unavailable" : marketOpen ? "Market open" : "After-hours simulation"}
+            <span title="Simulated market hours are 9:15 AM to 3:30 PM IST on trading days">
+              {stale ? "Quote updates unavailable" : marketOpen ? "Market open" : "Market closed"}
             </span>
-            {!stale && (
-              <small>
-                Every 30 seconds
-                {lastUpdated && <> · Last tick <time dateTime={lastUpdated}>{quoteTime.format(new Date(lastUpdated))} IST</time></>}
-              </small>
-            )}
+            <small>
+              Simulated prices{!stale && marketOpen && " · Updated every 30 seconds"}
+              {lastUpdated && <> · Last update <time dateTime={lastUpdated}>{quoteTime.format(new Date(lastUpdated))} IST</time></>}
+            </small>
           </>
         )}
       </div>
-      {loading && <p className="workspace-empty" role="status">Loading instruments...</p>}
+      {loading && <p className="workspace-empty" role="status">Loading instruments…</p>}
       {error && (
         <p className="workspace-empty" role="alert">
-          Couldn’t load instruments. <button className="workspace-text-button" type="button" onClick={retry}>Retry</button>
+          Unable to load instruments. <button className="workspace-text-button" type="button" onClick={retry}>Try again</button>
         </p>
       )}
       {instruments && !visible.length && (
@@ -92,7 +90,7 @@ const WatchList = ({ market }) => {
                 <span title="Change from previous close" className={valueTone(stock.change)}>{stock.percent}</span>
                 {stock.tickChange < 0 && <KeyboardArrowDown className={priceTone} fontSize="small" />}
                 {stock.tickChange > 0 && <KeyboardArrowUp className={priceTone} fontSize="small" />}
-                <span className={`watchlist-price ${priceTone}`} title="Color shows the move since the previous quote">
+                <span className={`watchlist-price ${priceTone}`} title="Price movement since the previous simulated quote">
                   ₹{formatAmount(stock.price)}
                 </span>
               </div>

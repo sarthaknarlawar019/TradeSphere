@@ -129,6 +129,12 @@
   justify-self: end;
 }
 
+.workspace-account::before {
+  content: "";
+  height: 1.5rem;
+  border-inline-start: 1px solid var(--workspace-border);
+}
+
 .workspace-logout {
   cursor: pointer;
 }

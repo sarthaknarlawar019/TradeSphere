@@ -8,7 +8,7 @@ const { OrdersModel } = require("../model/OrdersModels");
 const MarketQuotes = require("../model/MarketQuotesModel");
 const { instruments } = require("../paperInstruments");
 const {
-  marketSession, changePercent, displayQuote, getAfterHoursQuote, percent, previewSession, toQuote,
+  marketSession, advanceMarket, changePercent, percent, previewSession, toQuote,
 } = require("../marketSimulator");
 const { maximumBalancePaise } = require("../paperFunds");
 
@@ -16,9 +16,11 @@ const router = express.Router();
 const referencePattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const supportedSymbols = new Set(instruments.map((stock) => stock.name));
 
-async function readQuotes(session = null, { isOpen } = marketSession()) {
-  const stocks = await MarketQuotes.find({}, "-history -afterHours.history").session(session).lean();
-  return new Map(stocks.map((stock) => [stock._id, displayQuote(stock, isOpen)]));
+const quoteFields = "pricePaise previousClosePaise previousTickPaise openingPricePaise sessionDate updatedAt";
+
+async function readQuotes(session = null) {
+  const stocks = await MarketQuotes.find({}, quoteFields).session(session).lean();
+  return new Map(stocks.map((stock) => [stock._id, stock]));
 }
 
 function costBasis(holding) {
@@ -40,13 +42,13 @@ function markHolding(holding, quotes) {
 
 router.get("/instruments", async (_req, res) => {
   const market = marketSession();
-  const quotes = await readQuotes(null, market);
+  const quotes = await readQuotes();
   res.json(instruments.map(({ name }) => toQuote(quotes.get(name), market.isOpen)));
 });
 
 router.get("/instruments/:symbol/history", async (req, res) => {
   if (!supportedSymbols.has(req.params.symbol)) return res.status(404).json({ message: "Instrument not found." });
-  const stock = await MarketQuotes.findById(req.params.symbol).lean();
+  const stock = await MarketQuotes.findById(req.params.symbol, `${quoteFields} history`).lean();
   if (!stock) return res.status(404).json({ message: "Instrument not found." });
   const sessionPoints = new Map();
   for (const point of stock.history) {
@@ -62,14 +64,6 @@ router.get("/instruments/:symbol/history", async (req, res) => {
     return res.status(400).json({ message: "Choose a valid trading date." });
   }
   const market = marketSession();
-  const afterHours = !requested && !market.isOpen && getAfterHoursQuote(stock);
-  if (afterHours) {
-    const date = marketSession(afterHours.updatedAt).date;
-    const points = afterHours.history.filter((point) => marketSession(point.at).date === date)
-      .map((point) => ({ at: point.at, price: point.pricePaise / 100 }));
-    return res.json({ date, previousDate: market.previousDate, sessions, points, preview: false, afterHours: true });
-  }
-
   const date = requested ?? sessions[0] ?? null;
   const recorded = sessionPoints.get(date);
   const preview = date === market.previousDate && !recorded;
@@ -134,7 +128,7 @@ router.get("/allPositions", async (req, res) => {
 
 router.get("/orders", async (req, res) => {
   const query = OrdersModel.find({ userId: req.user.id })
-    .select("name qty price mode filled createdAt")
+    .select("name qty price mode status rejectionReason filled createdAt")
     .sort({ _id: -1 });
   const limit = Number(req.query.limit);
   if (Number.isSafeInteger(limit) && limit > 0) query.limit(Math.min(limit, 100));
@@ -145,6 +139,77 @@ class TradeError extends Error {
   constructor(status, message) {
     super(message);
     this.status = status;
+  }
+}
+
+async function executeOrder({ userId, name: symbol, qty: quantity, mode }, stock, session) {
+  const buying = mode === "BUY";
+  const tradeValue = quantity * stock.pricePaise;
+  if (!Number.isSafeInteger(tradeValue) || tradeValue > maximumBalancePaise) {
+    throw new TradeError(422, "The order exceeds the maximum order value.");
+  }
+  const price = stock.pricePaise / 100;
+  const change = changePercent(stock);
+
+  const user = await UsersModel.findById(userId).select("paperFunds.balancePaise").session(session).lean();
+  if (!user) throw new TradeError(401, "Account not found.");
+  const cash = user.paperFunds?.balancePaise ?? 0;
+  const nextCash = cash + (buying ? -tradeValue : tradeValue);
+  if (nextCash < 0) throw new TradeError(422, "Your available balance is insufficient for this buy order.");
+  if (nextCash > maximumBalancePaise) throw new TradeError(422, "The sale proceeds would exceed your account balance limit.");
+
+  const matching = await HoldingsModel.find({ userId, name: symbol, qty: { $gt: 0 } })
+    .sort({ _id: 1 }).session(session).lean();
+  const owned = matching.reduce((sum, holding) => sum + holding.qty, 0);
+  const existingCost = matching.reduce((sum, holding) => sum + costBasis(holding), 0);
+  if (!Number.isSafeInteger(owned) || !Number.isSafeInteger(existingCost) || existingCost < 0) {
+    throw new TradeError(422, "The existing holding has an invalid quantity or cost.");
+  }
+  if (!buying && quantity > owned) {
+    throw new TradeError(422, `Insufficient shares for this sell order. Your available quantity for ${symbol} is ${owned}.`);
+  }
+
+  const nextQuantity = owned + (buying ? quantity : -quantity);
+  const soldCost = buying ? 0 : Number(
+    (BigInt(existingCost) * BigInt(quantity) + BigInt(owned) / 2n) / BigInt(owned)
+  );
+  const nextCost = buying ? existingCost + tradeValue : existingCost - soldCost;
+  if (!Number.isSafeInteger(nextQuantity) || !Number.isSafeInteger(nextCost)) {
+    throw new TradeError(422, "This buy exceeds the holding limit.");
+  }
+
+  await UsersModel.updateOne(
+    { _id: userId },
+    { $set: { "paperFunds.balancePaise": nextCash }, $inc: { "paperFunds.version": 1 } },
+    { session }
+  );
+
+  const [first, ...duplicates] = matching;
+  if (nextQuantity === 0) {
+    await HoldingsModel.deleteMany({ _id: { $in: matching.map((holding) => holding._id) } }, { session });
+  } else {
+    const holding = {
+      userId, name: symbol, qty: nextQuantity, avg: nextCost / nextQuantity / 100, price,
+      costBasisPaise: nextCost, day: percent(change), isLoss: change < 0,
+    };
+    if (first) {
+      await HoldingsModel.updateOne({ _id: first._id }, { $set: holding }, { session });
+      if (duplicates.length) {
+        await HoldingsModel.deleteMany({ _id: { $in: duplicates.map((duplicate) => duplicate._id) } }, { session });
+      }
+    } else {
+      await HoldingsModel.create([holding], { session });
+    }
+  }
+  return { status: "Executed", filled: true, price, realizedPaise: buying ? 0 : tradeValue - soldCost };
+}
+
+async function fillOrder(order, stock, session) {
+  try {
+    return await executeOrder(order, stock, session);
+  } catch (error) {
+    if (!(error instanceof TradeError)) throw error;
+    return { status: "Rejected", filled: false, rejectionReason: error.message };
   }
 }
 
@@ -164,93 +229,113 @@ router.post("/newOrder", async (req, res) => {
 
   const { id: userId } = req.user;
   const filter = { userId, clientOrderId };
-  const buying = mode === "BUY";
-  const readPrevious = (saved) => {
-    if (!saved.filled || saved.name !== symbol || saved.mode !== mode || saved.qty !== quantity) {
+  const orderDetails = { ...filter, name: symbol, qty: quantity, mode };
+  const response = (order) => {
+    if ((!order.status && !order.filled) || order.name !== symbol || order.mode !== mode || order.qty !== quantity) {
       throw new TradeError(409, "This order reference is already in use.");
     }
-    return { id: saved._id, name: saved.name, qty: saved.qty, price: saved.price, mode: saved.mode };
+    return {
+      id: order._id, name: order.name, qty: order.qty, price: order.price, mode: order.mode,
+      status: order.status ?? "Executed", rejectionReason: order.rejectionReason,
+    };
   };
 
   try {
-    const order = await mongoose.connection.transaction(async (session) => {
-      const previous = await OrdersModel.findOne(filter).session(session).lean();
-      if (previous) return readPrevious(previous);
+    // At the opening boundary a request can arrive ahead of the market timer.
+    const market = marketSession();
+    if (market.isOpen && !await MarketQuotes.exists({ _id: symbol, sessionDate: market.date })) {
+      await advanceMarket();
+    }
 
-      const market = marketSession();
-      if (!market.isOpen) throw new TradeError(422, "The market is closed. Trading hours are 9:15 AM to 3:30 PM IST on weekdays.");
-      const stock = await MarketQuotes.findById(symbol, "-history").session(session).lean();
-      if (stock?.sessionDate !== market.date) throw new TradeError(409, "The opening quote is being prepared. Try again shortly.");
-      if (expectedPricePaise !== undefined && expectedPricePaise !== stock.pricePaise) {
-        throw new TradeError(409, "The price changed. Review the latest quote and submit again.");
-      }
-      const tradeValue = quantity * stock.pricePaise;
-      if (!Number.isSafeInteger(tradeValue) || tradeValue > maximumBalancePaise) {
-        throw new TradeError(400, "The order exceeds the maximum order value.");
-      }
-      const price = stock.pricePaise / 100;
-      const change = changePercent(stock);
+    let saved;
+    try {
+      saved = await mongoose.connection.transaction(async (session) => {
+        const previous = await OrdersModel.findOne(filter).session(session).lean();
+        if (previous) return previous;
 
-      const user = await UsersModel.findById(userId).select("paperFunds.balancePaise").session(session).lean();
-      if (!user) throw new TradeError(401, "Account not found.");
-      const cash = user.paperFunds?.balancePaise ?? 0;
-      const nextCash = cash + (buying ? -tradeValue : tradeValue);
-      if (nextCash < 0) throw new TradeError(422, "Insufficient funds for this buy order.");
-      if (nextCash > maximumBalancePaise) throw new TradeError(422, "This sale would exceed your wallet balance limit.");
-
-      const matching = await HoldingsModel.find({ userId, name: symbol, qty: { $gt: 0 } })
-        .sort({ _id: 1 }).session(session).lean();
-      const owned = matching.reduce((sum, holding) => sum + holding.qty, 0);
-      const existingCost = matching.reduce((sum, holding) => sum + costBasis(holding), 0);
-      if (!Number.isSafeInteger(owned) || !Number.isSafeInteger(existingCost) || existingCost < 0) {
-        throw new TradeError(422, "The existing holding has an invalid quantity or cost.");
-      }
-      if (!buying && quantity > owned) throw new TradeError(422, `You own ${owned} shares of ${symbol}.`);
-
-      const nextQuantity = owned + (buying ? quantity : -quantity);
-      const soldCost = buying ? 0 : Number(
-        (BigInt(existingCost) * BigInt(quantity) + BigInt(owned) / 2n) / BigInt(owned)
-      );
-      const nextCost = buying ? existingCost + tradeValue : existingCost - soldCost;
-      if (!Number.isSafeInteger(nextQuantity) || !Number.isSafeInteger(nextCost)) {
-        throw new TradeError(422, "This buy exceeds the holding limit.");
-      }
-
-      await UsersModel.updateOne(
-        { _id: userId },
-        { $set: { "paperFunds.balancePaise": nextCash }, $inc: { "paperFunds.version": 1 } },
-        { session }
-      );
-
-      const [first, ...duplicates] = matching;
-      if (nextQuantity === 0) {
-        await HoldingsModel.deleteMany({ _id: { $in: matching.map((holding) => holding._id) } }, { session });
-      } else {
-        const holding = {
-          userId, name: symbol, qty: nextQuantity, avg: nextCost / nextQuantity / 100, price,
-          costBasisPaise: nextCost, day: percent(change), isLoss: change < 0,
-        };
-        if (first) {
-          await HoldingsModel.updateOne({ _id: first._id }, { $set: holding }, { session });
-          if (duplicates.length) {
-            await HoldingsModel.deleteMany({ _id: { $in: duplicates.map((duplicate) => duplicate._id) } }, { session });
-          }
-        } else {
-          await HoldingsModel.create([holding], { session });
+        const stock = await MarketQuotes.findById(symbol, quoteFields).session(session).lean();
+        if (!stock) throw new TradeError(503, "The simulated quote is temporarily unavailable. Try again shortly.");
+        const market = marketSession();
+        const ready = market.isOpen && stock.sessionDate === market.date;
+        if (ready && expectedPricePaise !== undefined && expectedPricePaise !== stock.pricePaise) {
+          throw new TradeError(409, "The simulated price has changed. Review the updated quote before submitting your order again.");
         }
-      }
+        if (quantity * stock.pricePaise > maximumBalancePaise) {
+          throw new TradeError(400, "The order exceeds the maximum order value.");
+        }
 
-      const [saved] = await OrdersModel.create([{
-        userId, clientOrderId, name: symbol, qty: quantity, price, mode, filled: true,
-        realizedPaise: buying ? 0 : tradeValue - soldCost, createdAt: new Date(),
-      }], { session });
-      return readPrevious(saved);
-    });
-    res.json(order);
+        const order = {
+          ...orderDetails, price: stock.pricePaise / 100, createdAt: new Date(),
+          status: "Pending", filled: false,
+        };
+        const fill = ready ? await fillOrder(order, stock, session) : {};
+        const [created] = await OrdersModel.create([{ ...order, ...fill }], { session });
+        return created;
+      });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      saved = await OrdersModel.findOne(filter).lean();
+      if (!saved) throw error;
+    }
+    res.json(response(saved));
   } catch (error) {
     if (error instanceof TradeError) return res.status(error.status).json({ message: error.message });
     throw error;
   }
 });
 
-module.exports = router;
+router.post("/orders/:id/cancel", async (req, res) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+    return res.status(400).json({ message: "Invalid order ID." });
+  }
+  const filter = { _id: req.params.id, userId: req.user.id };
+  const order = await OrdersModel.findOneAndUpdate(
+    { ...filter, status: "Pending" },
+    { $set: { status: "Cancelled" } },
+    { returnDocument: "after" },
+  ).lean();
+  if (order) return res.json({ status: order.status });
+  const saved = await OrdersModel.findOne(filter, "status").lean();
+  if (saved?.status === "Cancelled") return res.json({ status: saved.status });
+  if (!saved) return res.status(404).json({ message: "Order not found." });
+  res.status(409).json({ message: "Only pending orders can be cancelled." });
+});
+
+async function processPendingOrders() {
+  if (!marketSession().isOpen) return;
+  const pending = await OrdersModel.find({ status: "Pending" }, "_id").sort({ _id: 1 }).limit(100).lean();
+  for (const { _id } of pending) {
+    if (!marketSession().isOpen) return;
+    const filter = { _id, status: "Pending" };
+    await mongoose.connection.transaction(async (session) => {
+      const order = await OrdersModel.findOne(filter).session(session).lean();
+      if (!order) return;
+      const stock = await MarketQuotes.findById(order.name, quoteFields).session(session).lean();
+      const market = marketSession();
+      if (!market.isOpen || stock?.sessionDate !== market.date) return;
+
+      const fill = await fillOrder(order, stock, session);
+      await OrdersModel.updateOne(filter, { $set: fill }, { session });
+    });
+  }
+}
+
+function startPendingOrders() {
+  let running = false;
+  const refresh = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await processPendingOrders();
+    } catch (error) {
+      console.error("Pending order processing failed:", error.name);
+    } finally {
+      running = false;
+    }
+  };
+  void refresh();
+  const timer = setInterval(refresh, 5_000);
+  timer.unref();
+}
+
+module.exports = { router, startPendingOrders };

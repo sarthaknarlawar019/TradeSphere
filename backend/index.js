@@ -13,7 +13,7 @@ const { PositionsModel } = require("./model/PositionsModels");
 const { OrdersModel } = require("./model/OrdersModels");
 const { UsersModel } = require("./model/UsersModels");
 const fundsRouter = require("./routes/funds");
-const paperTradingRouter = require("./routes/paperTrading");
+const { router: paperTradingRouter, startPendingOrders } = require("./routes/paperTrading");
 const { startMarket } = require("./marketSimulator");
 
 const PORT = process.env.PORT || 3002;
@@ -333,7 +333,7 @@ app.post("/login", async (req, res) => {
 });
 
 app.use("/funds", verifyToken, fundsRouter);
-app.all(["/instruments", "/instruments/:symbol/history", "/allHoldings", "/allPositions", "/orders", "/newOrder"], verifyToken);
+app.all(["/instruments", "/instruments/:symbol/history", "/allHoldings", "/allPositions", "/orders", "/newOrder", "/orders/:id/cancel"], verifyToken);
 app.use(paperTradingRouter);
 
 app.use((err, req, res, next) => {
@@ -357,6 +357,7 @@ async function start() {
   await mongoose.connect(url, { serverSelectionTimeoutMS: 10000 });
   await Promise.all([UsersModel.init(), OrdersModel.init(), HoldingsModel.init(), PositionsModel.init()]);
   await startMarket();
+  startPendingOrders();
   app.listen(PORT, () =>
     console.log(`API listening on port ${PORT}. MongoDB connected.`),
   );

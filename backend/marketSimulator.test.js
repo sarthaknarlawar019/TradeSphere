@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { marketSession, nextQuote, nextAfterHoursQuote, displayQuote, changePercent, previewSession } = require("./marketSimulator");
+const { marketSession, nextQuote, advanceMarket, changePercent, previewSession } = require("./marketSimulator");
 
 const at = (dateTime) => marketSession(new Date(dateTime));
 const opening = at("2026-12-07T03:45:00Z");
@@ -60,17 +60,17 @@ test("previous-session previews are repeatable and end at the reference close", 
   assert.equal(preview.at(-1).price, 1341);
 });
 
-test("after-hours ticks move the display quote and preserve the regular close", () => {
-  const closed = at("2026-12-07T10:00:00Z");
-  const regular = { ...quote, sessionDate: "2026-12-07", updatedAt: new Date("2026-12-07T09:59:30Z") };
-  const first = nextAfterHoursQuote(regular, largeCap, closed, () => 0.99);
-  const marked = { ...regular, afterHours: first };
-  assert.equal(displayQuote(marked, false).pricePaise, 10010);
-  assert.equal(displayQuote(marked, false).previousTickPaise, 10000);
-  assert.equal(displayQuote(marked, true).pricePaise, 10000);
-  assert.equal(nextAfterHoursQuote(marked, largeCap, at("2026-12-07T10:00:29Z")), null);
-  assert.equal(nextAfterHoursQuote(marked, largeCap, at("2026-12-07T10:00:30Z"), () => 0).pricePaise, 10000);
-  const nextOpen = nextQuote(marked, largeCap, at("2026-12-08T03:45:00Z"), () => 0.99);
-  assert.equal(nextOpen.previousClosePaise, 10000);
-  assert.equal(displayQuote({ ...marked, ...nextOpen }, false).pricePaise, nextOpen.pricePaise);
+test("skips price updates after close, on weekends, and on NSE holidays", async () => {
+  for (const time of ["2026-12-24T10:00:00Z", "2026-12-25T05:00:00Z", "2026-12-26T05:00:00Z"]) {
+    assert.equal(at(time).isOpen, false);
+    // This succeeds without a DB connection because closed sessions never access quotes.
+    await advanceMarket(new Date(time));
+  }
+
+  assert.equal(at("2026-01-15T05:00:00Z").isOpen, false);
+  const reopening = at("2026-12-28T03:45:00Z");
+  assert.equal(reopening.isOpen, true);
+  assert.equal(reopening.previousDate, "2026-12-24");
+  const closing = { ...quote, sessionDate: "2026-12-24", pricePaise: 10200 };
+  assert.equal(nextQuote(closing, largeCap, reopening, () => 0.99).previousClosePaise, 10200);
 });

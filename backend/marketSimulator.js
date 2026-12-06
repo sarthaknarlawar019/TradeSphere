@@ -12,17 +12,30 @@ const historySize = 3750;
 const instrumentsByName = new Map(instruments.map((stock) => [stock.name, stock]));
 const percent = (value) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 
+// NSE Capital Market circulars CMTR71775 and CMTR72260.
+// Add newly announced holidays with MARKET_HOLIDAYS (comma-separated YYYY-MM-DD dates).
+const holidays = new Set([
+  "2026-01-15", "2026-01-26", "2026-03-03", "2026-03-26", "2026-03-31",
+  "2026-04-03", "2026-04-14", "2026-05-01", "2026-05-28", "2026-06-26",
+  "2026-09-14", "2026-10-02", "2026-10-20", "2026-11-10", "2026-11-24", "2026-12-25",
+  ...(process.env.MARKET_HOLIDAYS ?? "").split(",").map((date) => date.trim()),
+]);
+
+const dateKey = (local) => local.toISOString().slice(0, 10);
+const isTradingDay = (local) => {
+  const weekday = local.getUTCDay();
+  return weekday >= 1 && weekday <= 5 && !holidays.has(dateKey(local));
+};
+
 function marketSession(now = new Date(Date.now())) {
   const local = new Date(now.getTime() + indiaOffsetMs);
-  const date = local.toISOString().slice(0, 10);
-  const weekday = local.getUTCDay();
-  const previousOffset = weekday === 1 ? 3 : weekday === 0 ? 2 : 1;
-  const previousDate = new Date(local.getTime() - previousOffset * dayMs).toISOString().slice(0, 10);
+  const previous = new Date(local.getTime() - dayMs);
+  while (!isTradingDay(previous)) previous.setUTCDate(previous.getUTCDate() - 1);
   const elapsed = local.getTime() % dayMs;
-  const isOpen = weekday >= 1 && weekday <= 5 && elapsed >= openOffsetMs && elapsed < closeOffsetMs;
+  const isOpen = isTradingDay(local) && elapsed >= openOffsetMs && elapsed < closeOffsetMs;
   const tickAt = Math.floor(now.getTime() / tickMs) * tickMs;
 
-  return { date, previousDate, isOpen, tickAt };
+  return { date: dateKey(local), previousDate: dateKey(previous), isOpen, tickAt };
 }
 
 function nextQuote(quote, instrument, session, random = Math.random) {
@@ -49,37 +62,6 @@ function nextQuote(quote, instrument, session, random = Math.random) {
   };
 }
 
-function getAfterHoursQuote(quote) {
-  const afterHours = quote.afterHours;
-  return afterHours?.updatedAt && (!quote.updatedAt || afterHours.updatedAt > quote.updatedAt) ? afterHours : null;
-}
-
-function nextAfterHoursQuote(quote, instrument, session, random = Math.random) {
-  if (session.isOpen || quote.afterHours?.updatedAt?.getTime() >= session.tickAt) return null;
-  const current = getAfterHoursQuote(quote);
-  const previousTickPaise = current?.pricePaise ?? quote.pricePaise;
-  const limit = quote.pricePaise;
-  const lower = Math.max(1, Math.ceil(limit * 0.90));
-  const upper = Math.floor(limit * 1.10);
-  const movement = (random() * 2 - 1) * instrument.volatility;
-  const step = Math.max(1, Math.ceil(limit / 10_000), Math.round(previousTickPaise * Math.abs(movement)));
-  const direction = previousTickPaise >= upper ? -1 : previousTickPaise <= lower || movement >= 0 ? 1 : -1;
-  const pricePaise = Math.min(upper, Math.max(lower, previousTickPaise + direction * step));
-  const updatedAt = new Date(session.tickAt);
-  const point = { at: updatedAt, pricePaise };
-  return { pricePaise, previousTickPaise, updatedAt, point, continuing: Boolean(current) };
-}
-
-function displayQuote(quote, isOpen) {
-  const afterHours = !isOpen && getAfterHoursQuote(quote);
-  return afterHours ? {
-    ...quote,
-    pricePaise: afterHours.pricePaise,
-    previousTickPaise: afterHours.previousTickPaise,
-    updatedAt: afterHours.updatedAt,
-  } : quote;
-}
-
 async function initializeMarket() {
   await MarketQuotes.init();
   await MarketQuotes.bulkWrite(instruments.map(({ name, pricePaise }) => ({
@@ -93,30 +75,12 @@ async function initializeMarket() {
 
 async function advanceMarket(now = new Date(Date.now()), random = Math.random) {
   const session = marketSession(now);
-  const quotes = await MarketQuotes.find({}, "-history -afterHours.history").lean();
+  if (!session.isOpen) return;
+  const quotes = await MarketQuotes.find({}, "pricePaise previousClosePaise openingPricePaise sessionDate updatedAt").lean();
   const operations = [];
   for (const quote of quotes) {
     const instrument = instrumentsByName.get(quote._id);
     if (!instrument) continue;
-    if (!session.isOpen) {
-      const next = nextAfterHoursQuote(quote, instrument, session, random);
-      if (!next) continue;
-      const fields = {
-        "afterHours.pricePaise": next.pricePaise,
-        "afterHours.previousTickPaise": next.previousTickPaise,
-        "afterHours.updatedAt": next.updatedAt,
-      };
-      const update = next.continuing
-        ? { $set: fields, $push: { "afterHours.history": { $each: [next.point], $slice: -120 } } }
-        : { $set: { ...fields, "afterHours.history": [next.point] } };
-      operations.push({
-        updateOne: {
-          filter: { _id: quote._id, updatedAt: quote.updatedAt ?? null, "afterHours.updatedAt": quote.afterHours?.updatedAt ?? null },
-          update,
-        },
-      });
-      continue;
-    }
     const next = nextQuote(quote, instrument, session, random);
     if (!next) continue;
 
@@ -142,7 +106,7 @@ async function startMarket() {
   const refresh = async () => {
     const now = new Date(Date.now());
     const session = marketSession(now);
-    if (session.tickAt === updatedSlot || running) return;
+    if (!session.isOpen || session.tickAt === updatedSlot || running) return;
     running = true;
     try {
       await advanceMarket(now);
@@ -201,10 +165,11 @@ function toQuote(quote, isOpen) {
     percent: percent(change),
     isDown: change < 0,
     marketOpen: isOpen,
+    simulated: true,
   };
 }
 
 module.exports = {
-  marketSession, nextQuote, nextAfterHoursQuote, getAfterHoursQuote, displayQuote, initializeMarket,
+  marketSession, nextQuote, initializeMarket,
   advanceMarket, startMarket, changePercent, previewSession, toQuote, percent,
 };

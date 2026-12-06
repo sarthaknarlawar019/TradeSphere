@@ -1,24 +1,41 @@
 import React, { useState } from "react";
-import useDashboardData from "../useDashboardData";
+import api from "../api";
+import useDashboardData, { quoteRefreshMs } from "../useDashboardData";
 import OrderTable from "./OrderTable";
 import "./PortfolioPages.css";
 
 const Orders = () => {
-  const { data: orders, loading, error, retry } = useDashboardData("/orders");
+  const { data: orders, loading, error, retry } = useDashboardData("/orders", true, quoteRefreshMs);
   const [query, setQuery] = useState("");
   const [side, setSide] = useState("");
+  const [cancelling, setCancelling] = useState(null);
+  const [cancelError, setCancelError] = useState("");
   const results = orders?.filter((order) =>
     (!side || order.mode === side) && order.name.toUpperCase().includes(query.trim().toUpperCase()));
+
+  const cancelOrder = async (id) => {
+    setCancelling(id);
+    setCancelError("");
+    try {
+      await api.post(`/orders/${id}/cancel`);
+    } catch (err) {
+      setCancelError(err.response?.data?.message || "Cancellation could not be confirmed. Check the order status before trying again.");
+    } finally {
+      retry();
+      setCancelling(null);
+    }
+  };
 
   return (
     <section className="portfolio-page" aria-labelledby="orders-title">
       <header className="portfolio-page__header">
         <div>
           <h1 id="orders-title">Orders</h1>
-          <p>Review your orders and fills.</p>
+          <p>Track order status and cancel pending orders. Pending orders show estimated prices.</p>
         </div>
       </header>
-      {loading && <p className="portfolio-page__notice" role="status">Loading orders...</p>}
+      {loading && <p className="portfolio-page__notice" role="status">Loading orders…</p>}
+      {cancelError && <p className="portfolio-page__notice" role="alert">{cancelError}</p>}
       {error && (
         <p className="portfolio-page__notice" role="alert">
           Unable to load orders. <button className="workspace-text-button" type="button" onClick={retry}>Try again</button>
@@ -27,8 +44,8 @@ const Orders = () => {
       {orders?.length === 0 && (
         <div className="workspace-panel workspace-empty">
           <h2>No orders yet</h2>
-          <p>Choose an instrument from the watchlist to place an order.</p>
-          <a className="workspace-text-link" href="#watchlist">Browse the watchlist</a>
+          <p>Select an instrument from your watchlist to place a buy or sell order.</p>
+          <a className="workspace-text-link" href="#watchlist">View watchlist</a>
         </div>
       )}
       {orders?.length > 0 && (
@@ -48,7 +65,9 @@ const Orders = () => {
             </label>
           </div>
           <p className="order-filters__count" role="status">{results.length} of {orders.length} orders</p>
-          {results.length ? <OrderTable orders={results} label="Order history" /> : <p className="workspace-empty">No orders match these filters.</p>}
+          {results.length ? (
+            <OrderTable orders={results} label="Order history" onCancel={cancelOrder} cancelling={cancelling} />
+          ) : <p className="workspace-empty">No orders match these filters.</p>}
         </div>
       )}
     </section>

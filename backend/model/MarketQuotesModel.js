@@ -14,12 +14,6 @@ const marketQuoteSchema = new Schema({
   sessionDate: String,
   updatedAt: Date,
   history: [pricePointSchema],
-  afterHours: {
-    pricePaise: Number,
-    previousTickPaise: Number,
-    updatedAt: Date,
-    history: [pricePointSchema],
-  },
 });
 
 module.exports = model("MarketQuote", marketQuoteSchema);

@@ -22,12 +22,12 @@ const Positions = () => {
       <header className="portfolio-page__header">
         <div>
           <h1 id="positions-title">Positions</h1>
-          <p>Unrealized P&amp;L uses the current quote. Realized P&amp;L uses the sale price and average cost.</p>
+          <p>Unrealized P&amp;L reflects the latest simulated price. Realized P&amp;L reflects the difference between sale proceeds and the cost of the shares sold.</p>
         </div>
       </header>
 
       {loading && <p className="portfolio-page__notice" role="status">Loading positions…</p>}
-      {stale && <p className="workspace-muted" role="status">Showing the last available prices.</p>}
+      {stale && <p className="workspace-muted" role="status">Showing the last available simulated prices.</p>}
       {error && (
         <p className="portfolio-page__notice" role="alert">
           Unable to load positions.{" "}

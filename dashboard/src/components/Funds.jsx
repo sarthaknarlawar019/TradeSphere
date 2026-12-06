@@ -81,8 +81,8 @@ const Funds = () => {
       if (response?.data?.funds) setUpdatedFunds(response.data.funds);
       if (response && [400, 409, 422].includes(response.status)) pendingTransfer.current = null;
       setTransferError(pendingTransfer.current
-        ? "The transfer couldn’t be confirmed. Retry to check its status."
-        : response?.data?.message || "Unable to save this transfer.");
+        ? "The transfer could not be confirmed. Retry to check its status."
+        : response?.data?.message || "Unable to complete the transfer.");
     } finally {
       setSubmitting(false);
     }
@@ -94,7 +94,7 @@ const Funds = () => {
         <h1 id="funds-title">Funds</h1>
       </header>
 
-      {loading && <p className="portfolio-page__notice" role="status">Loading funds...</p>}
+      {loading && <p className="portfolio-page__notice" role="status">Loading funds…</p>}
       {error && (
         <p className="portfolio-page__notice" role="alert">
           Unable to load funds.{" "}
@@ -159,7 +159,7 @@ const Funds = () => {
               {transferError && <p role="alert" className="portfolio-value--loss">{transferError}</p>}
               {message && <p role="status" className="portfolio-value--profit">{message}</p>}
               {!deposit && funds.balancePaise === 0 && <p className="workspace-muted">Add funds before withdrawing.</p>}
-              <p id="transfer-disclosure" className="workspace-muted">Transfers are simulated.</p>
+              <p id="transfer-disclosure" className="workspace-muted">Deposits and withdrawals use simulated funds.</p>
               <button className="portfolio-button funds-form__submit" type="submit" aria-describedby="transfer-disclosure" disabled={submitting || (!deposit && funds.balancePaise === 0 && !locked)}>
                 {submitting ? "Saving..." : locked ? "Retry transfer" : deposit ? "Add funds" : "Withdraw funds"}
               </button>

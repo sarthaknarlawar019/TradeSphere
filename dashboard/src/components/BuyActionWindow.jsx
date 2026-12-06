@@ -23,9 +23,8 @@ const BuyActionWindow = ({ stock, mode, quotesUnavailable, refreshQuotes }) => {
     : 0;
   const maximum = buying && account.data ? Math.floor(account.data.balancePaise / quotePaise) : owned;
   const shares = Number(quantity);
-  const validQuantity = Number.isSafeInteger(shares) && shares >= 1 && shares <= maximum;
+  const validQuantity = Number.isSafeInteger(shares) && shares >= 1;
   const pending = pendingOrder.current !== null;
-  const canSubmit = validQuantity && stock.marketOpen && !quotesUnavailable;
 
   useEffect(() => {
     const modal = dialog.current;
@@ -35,13 +34,14 @@ const BuyActionWindow = ({ stock, mode, quotesUnavailable, refreshQuotes }) => {
 
   const submitOrder = async (event) => {
     event.preventDefault();
-    if (submitting || (!canSubmit && !pending)) return;
+    if (submitting || (!validQuantity && !pending)) return;
     setError("");
     setSubmitting(true);
 
     try {
       pendingOrder.current ??= {
-        name: stock.name, qty: shares, mode, clientOrderId: crypto.randomUUID(), expectedPricePaise: quotePaise,
+        name: stock.name, qty: shares, mode, clientOrderId: crypto.randomUUID(),
+        expectedPricePaise: stock.marketOpen && !quotesUnavailable ? quotePaise : undefined,
       };
       await api.post("/newOrder", pendingOrder.current);
       closeBuyWindow();
@@ -53,7 +53,7 @@ const BuyActionWindow = ({ stock, mode, quotesUnavailable, refreshQuotes }) => {
         account.retry();
         if (response.status === 409) refreshQuotes();
       }
-      setError(response?.data?.message || "Unable to confirm your order. Retry to check its status.");
+      setError(response?.data?.message || "Order submission could not be confirmed. Select Retry order to check its status.");
       setSubmitting(false);
     }
   };
@@ -77,32 +77,36 @@ const BuyActionWindow = ({ stock, mode, quotesUnavailable, refreshQuotes }) => {
             />
           </label>
           <label>
-            Price (₹)
+            Estimated price per share (₹)
             <input className="workspace-input" readOnly value={formatAmount(quotePaise / 100)} />
           </label>
         </div>
-        {account.loading && <p className="workspace-muted" role="status">Checking {buying ? "available balance" : "holdings"}...</p>}
+        {account.loading && <p className="workspace-muted" role="status">Checking {buying ? "available balance" : "available shares"}…</p>}
         {account.error && (
-          <p role="alert">Couldn’t check {buying ? "available balance" : "holdings"}.{" "}
-            <button type="button" className="workspace-text-button" onClick={account.retry}>Retry</button>
+          <p role="alert">Unable to verify {buying ? "your available balance" : "your available shares"}.{" "}
+            <button type="button" className="workspace-text-button" onClick={account.retry}>Try again</button>
           </p>
         )}
         {account.data && (
           <p className="workspace-muted">
             {buying ? `Available balance ₹${formatAmount(account.data.balancePaise / 100)}` : `Shares available ${owned}`}
-            {shares > maximum && (buying ? " · Insufficient funds" : " · Insufficient shares")}
+            {shares > maximum && (buying ? " · Insufficient funds at the estimated price" : " · Insufficient shares for this order")}
           </p>
         )}
         {Number.isSafeInteger(shares) && shares > 0 && Number.isSafeInteger(shares * quotePaise) && (
-          <p className="order-ticket__value">{buying ? "Order cost" : "Sale proceeds"} <strong>₹{formatAmount(shares * quotePaise / 100)}</strong></p>
+          <p className="order-ticket__value">{buying ? "Estimated cost" : "Estimated proceeds"} <strong>₹{formatAmount(shares * quotePaise / 100)}</strong></p>
         )}
         {error && <p role="alert" className="portfolio-value--loss">{error}</p>}
-        {!stock.marketOpen && <p className="workspace-muted">Market closed. Orders are accepted weekdays from 9:15 AM to 3:30 PM IST.</p>}
-        {quotesUnavailable && <p className="workspace-muted">Checking the latest price...</p>}
+        {!stock.marketOpen && (
+          <p className="workspace-muted">
+            The market is closed. Your order will be queued for the next trading session. If eligible, it will execute at the prevailing simulated price.
+          </p>
+        )}
+        {quotesUnavailable && <p className="workspace-muted">The estimate uses the last available simulated quote.</p>}
         <div className="portfolio-page__actions">
           <button className={`portfolio-button order-ticket__submit ${buying ? "buy" : "sell"}`} type="submit"
-            disabled={submitting || (!canSubmit && !pending)}>
-            {submitting ? "Placing order..." : pending ? "Retry order" : `${action} shares`}
+            disabled={submitting || (!validQuantity && !pending)}>
+            {submitting ? "Submitting order…" : pending ? "Retry order" : `Place ${action.toLowerCase()} order`}
           </button>
           <button className="portfolio-button portfolio-button--secondary" type="button" onClick={closeBuyWindow} disabled={submitting}>Cancel</button>
         </div>
