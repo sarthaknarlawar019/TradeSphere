@@ -1,4 +1,5 @@
-require("dotenv").config();
+const path = require("node:path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
 const mongoose = require("mongoose");
@@ -11,35 +12,70 @@ const { HoldingsModel } = require("./model/HoldingsModels");
 const { PositionsModel } = require("./model/PositionsModels");
 const { OrdersModel } = require("./model/OrdersModels");
 const { UsersModel } = require("./model/UsersModels");
+const fundsRouter = require("./routes/funds");
 
 const PORT = process.env.PORT || 3002;
 const url = process.env.MONGO_URL;
+const jwtSecret = process.env.JWT_SECRET;
+const localOrigins = ["localhost", "127.0.0.1", "[::1]"].flatMap((host) =>
+  [3000, 3001].map((port) => `http://${host}:${port}`),
+);
+const allowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim())
+  : localOrigins;
+const cookieOptions = {
+  httpOnly: true,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+};
 
 const app = express();
 
 app.use(cors({
-  origin: ["http://localhost:3000", "http://localhost:3001"],
+  origin: allowedOrigins,
   credentials: true,
 }));
+
+app.use((req, res, next) => {
+  const origin = req.get("Origin");
+  if (req.method === "POST" && origin && !allowedOrigins.includes(origin)) {
+    return res.status(403).json({ message: "Origin not allowed" });
+  }
+  next();
+});
 
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-const verifyToken = (req, res, next) => {
+const verifyToken = async (req, res, next) => {
+  res.set("Cache-Control", "no-store");
   const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
 
   if (!token) {
     return res.status(401).json({ message: "Access denied" });
   }
 
+  let payload;
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
-    next();
+    payload = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] });
   } catch (err) {
-    res.status(401).json({ message: "Invalid token" });
+    return res.status(401).json({ message: "Invalid token" });
   }
+  if (!mongoose.isObjectIdOrHexString(payload?.id)) {
+    return res.status(401).json({ message: "Invalid token" });
+  }
+
+  req.user = await UsersModel.findById(payload.id).select("name email");
+  if (!req.user) {
+    return res.status(401).json({ message: "Account not found" });
+  }
+  next();
 };
+
+const normalizeEmail = (email) =>
+  typeof email === "string" ? email.trim().toLowerCase() : "";
 
 // app.get("/addHoldings", (req, res) => {
 //   let tempHoldings = [
@@ -213,77 +249,70 @@ const verifyToken = (req, res, next) => {
 // });
 
 app.get("/verify-token", verifyToken, (req, res) => {
-  res.json({ valid: true });
+  const { user } = req;
+  res.json({ valid: true, user: { id: user.id, name: user.name, email: user.email } });
 });
 
 app.post("/logout", (req, res) => {
-  res.clearCookie("token", { httpOnly: true, sameSite: "lax" });
+  res.clearCookie("token", cookieOptions);
   res.sendStatus(204);
 });
 
 app.post("/signup", async (req, res) => {
+  const { name, email, password } = req.body || {};
+  const normalizedEmail = normalizeEmail(email);
+
+  if (typeof name !== "string" || !name.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      typeof password !== "string" || !password.trim()) {
+    return res.status(400).json({ message: "Enter a name, valid email address, and password." });
+  }
+
+  if (bcrypt.truncates(password)) {
+    return res.status(400).json({ message: "Password must be 72 bytes or fewer." });
+  }
+
   try {
-    const { name, email, password } = req.body;
-
-    const existingUser = await UsersModel.findOne({ email });
-
-    if (existingUser) {
-      return res.status(409).json({ message: "Email already registered" });
-    }
-
     const hashedPassword = await bcrypt.hash(password, 10);
-
-    const newUser = new UsersModel({
-      name,
-      email,
+    await UsersModel.create({
+      name: name.trim(),
+      email: normalizedEmail,
       password: hashedPassword,
     });
 
-    await newUser.save();
-
     res.status(201).json({ message: "Signup successful" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (err.code === 11000) {
+      return res.status(409).json({ message: "Email already registered" });
+    }
+    throw err;
   }
 });
 
 app.post("/login", async (req, res) => {
-  try {
-    const { email, password } = req.body;
+  const { email, password } = req.body || {};
+  const normalizedEmail = normalizeEmail(email);
 
-    const user = await UsersModel.findOne({ email });
-
-    if (!user) {
-      return res.status(401).json({ message: "Invalid email or password" });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
-      return res.status(401).json({ message: "Invalid email or password" });
-    }
-
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "1d",
-    });
-
-    res.cookie("token", token, {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000,
-    });
-
-    res.json({
-      message: "Login successful",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-      },
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+  if (!normalizedEmail || typeof password !== "string" || !password) {
+    return res.status(400).json({ message: "Enter your email address and password." });
   }
+
+  const user = await UsersModel.findOne({ email: normalizedEmail });
+
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return res.status(401).json({ message: "Invalid email or password" });
+  }
+
+  const token = jwt.sign({ id: user.id }, jwtSecret, { expiresIn: "1d" });
+  res.cookie("token", token, {
+    ...cookieOptions,
+    maxAge: 24 * 60 * 60 * 1000,
+  });
+  res.set("Cache-Control", "no-store");
+  res.json({
+    message: "Login successful",
+    user: { id: user.id, name: user.name, email: user.email },
+  });
 });
 
 app.get("/allHoldings", verifyToken, async (req, res) => {
@@ -296,21 +325,79 @@ app.get("/allPositions", verifyToken, async (req, res) => {
   res.json(allPositions);
 });
 
-app.post("/newOrder", verifyToken, async (req, res) => {
-  let newOrder = new OrdersModel({
-    name: req.body.name,
-    qty: req.body.qty,
-    price: req.body.price,
-    mode: req.body.mode,
-  });
+app.use("/funds", verifyToken, fundsRouter);
 
-  await newOrder.save();
+app.get("/orders", verifyToken, async (req, res) => {
+  const orders = await OrdersModel.find({ userId: req.user.id })
+    .select("name qty price mode")
+    .sort({ _id: -1 });
+  res.json(orders);
+});
+
+app.post("/newOrder", verifyToken, async (req, res) => {
+  const { name, qty, price, mode, clientOrderId } = req.body || {};
+  const quantity = typeof qty === "number" || typeof qty === "string" ? Number(qty) : NaN;
+  const orderPrice = typeof price === "number" || typeof price === "string" ? Number(price) : NaN;
+
+  if (typeof name !== "string" || !name.trim() ||
+      !Number.isSafeInteger(quantity) || quantity < 1 ||
+      !Number.isFinite(orderPrice) || orderPrice <= 0 ||
+      !["BUY", "SELL"].includes(mode)) {
+    return res.status(400).json({ message: "Enter a valid instrument, quantity, price, and order type." });
+  }
+
+  if (clientOrderId !== undefined &&
+      (typeof clientOrderId !== "string" || !/^[a-f\d-]{36}$/i.test(clientOrderId))) {
+    return res.status(400).json({ message: "Invalid order reference." });
+  }
+
+  const order = {
+    name: name.trim(),
+    qty: quantity,
+    price: orderPrice,
+    mode,
+  };
+  const userId = req.user.id;
+
+  if (clientOrderId) {
+    const savedOrder = await OrdersModel.findOneAndUpdate(
+      { userId, clientOrderId },
+      { $setOnInsert: order },
+      { upsert: true, returnDocument: "after" },
+    );
+
+    if (Object.keys(order).some((field) => savedOrder[field] !== order[field])) {
+      return res.status(409).json({ message: "This order reference is already in use." });
+    }
+  } else {
+    await OrdersModel.create({ userId, ...order });
+  }
 
   res.send("Order Saved");
 });
 
-app.listen(PORT, () => {
-  console.log("App Started");
-  mongoose.connect(url);
-  console.log("DB connected");
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  if (err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ message: "Invalid request body." });
+  }
+
+  console.error("Request failed:", err.name);
+  res.status(500).json({ message: "Something went wrong. Please try again." });
+});
+
+async function start() {
+  if (!url || !jwtSecret) {
+    throw new Error("Set MONGO_URL and JWT_SECRET in backend/.env before starting.");
+  }
+
+  await mongoose.connect(url, { serverSelectionTimeoutMS: 10000 });
+  await Promise.all([UsersModel.init(), OrdersModel.init()]);
+  app.listen(PORT, () => console.log(`API listening on port ${PORT}. MongoDB connected.`));
+}
+
+start().catch((err) => {
+  console.error(url && jwtSecret ? `Backend startup failed: ${err.name}. Check MongoDB connectivity and configuration.` : err.message);
+  process.exit(1);
 });

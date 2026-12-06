@@ -75,7 +75,7 @@ function Footer() {
               <a href="/about" className="text-dark text-decoration-none">
                 About
               </a>
-              <a href="/products" className="text-dark text-decoration-none">
+              <a href="/product" className="text-dark text-decoration-none">
                 Products
               </a>
               <a href="/pricing" className="text-dark text-decoration-none">

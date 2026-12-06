@@ -1,0 +1,52 @@
+.apps-universe {
+  max-width: 50rem;
+  margin-inline: auto;
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+  color: #15293b;
+}
+
+.apps-universe__header {
+  margin: 0 auto clamp(1.5rem, 4vw, 2.75rem);
+  text-align: center;
+}
+
+.apps-universe__header h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.apps-universe__header p {
+  max-width: 36rem;
+  margin: 0 auto;
+  color: #5c6878;
+  line-height: 1.6;
+}
+
+.apps-universe__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  margin: 0;
+  padding: 0;
+}
+
+.apps-universe__platform {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.12;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e8edf3;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.apps-universe__platform img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}

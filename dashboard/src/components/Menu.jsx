@@ -1,111 +1,57 @@
 import React, { useState } from "react";
+import { NavLink } from "react-router-dom";
+import api, { loginUrl } from "../api";
 
-import { Link } from "react-router-dom";
+const menuItems = [
+  ["/", "Dashboard"],
+  ["/orders", "Orders"],
+  ["/holdings", "Holdings"],
+  ["/positions", "Positions"],
+  ["/funds", "Funds"],
+  ["/apps", "Apps"],
+];
 
 const Menu = () => {
-  const [selectedMenu, setSelectedMenu] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleMenuClick = (index) => {
-    setSelectedMenu(index);
-  };
-
-  const handleProfileClick = async () => {
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    setError("");
     try {
-      await fetch("http://localhost:3002/logout", {
-        method: "POST",
-        credentials: "include",
-      });
-    } finally {
-      window.location.replace("http://localhost:3001/login");
+      await api.post("/logout");
+      window.location.replace(loginUrl);
+    } catch {
+      setError("Unable to log out. Please try again.");
+      setLoggingOut(false);
     }
   };
-
-  const menuClass = "menu";
-  const activeMenuClass = "menu selected";
 
   return (
     <div className="menu-container">
       <img src="/media/images/tradesphereLogo.svg" alt="TradeSphere Logo" style={{ width: "200px" }} />
       <div className="menus">
         <ul>
-          <li>
-            <Link
-              style={{ textDecoration: "none" }}
-              to="/"
-              onClick={() => handleMenuClick(0)}
-            >
-              <p className={selectedMenu === 0 ? activeMenuClass : menuClass}>
-                Dashboard
-              </p>
-            </Link>
-          </li>
-          <li>
-            <Link
-              style={{ textDecoration: "none" }}
-              to="/orders"
-              onClick={() => handleMenuClick(1)}
-            >
-              <p className={selectedMenu === 1 ? activeMenuClass : menuClass}>
-                Orders
-              </p>
-            </Link>
-          </li>
-          <li>
-            <Link
-              style={{ textDecoration: "none" }}
-              to="/holdings"
-              onClick={() => handleMenuClick(2)}
-            >
-              <p className={selectedMenu === 2 ? activeMenuClass : menuClass}>
-                Holdings
-              </p>
-            </Link>
-          </li>
-          <li>
-            <Link
-              style={{ textDecoration: "none" }}
-              to="/positions"
-              onClick={() => handleMenuClick(3)}
-            >
-              <p className={selectedMenu === 3 ? activeMenuClass : menuClass}>
-                Positions
-              </p>
-            </Link>
-          </li>
-          <li>
-            <Link
-              style={{ textDecoration: "none" }}
-              to="funds"
-              onClick={() => handleMenuClick(4)}
-            >
-              <p className={selectedMenu === 4 ? activeMenuClass : menuClass}>
-                Funds
-              </p>
-            </Link>
-          </li>
-          <li>
-            <Link
-              style={{ textDecoration: "none" }}
-              to="/apps"
-              onClick={() => handleMenuClick(6)}
-            >
-              <p className={selectedMenu === 6 ? activeMenuClass : menuClass}>
-                Apps
-              </p>
-            </Link>
-          </li>
+          {menuItems.map(([path, label]) => (
+            <li key={path}>
+              <NavLink to={path} end style={{ textDecoration: "none" }}>
+                {({ isActive }) => <p className={isActive ? "menu selected" : "menu"}>{label}</p>}
+              </NavLink>
+            </li>
+          ))}
         </ul>
         <hr />
         <button
           className="profile"
-          onClick={handleProfileClick}
+          onClick={handleLogout}
           type="button"
-          aria-label="Log out"
+          disabled={loggingOut}
           style={{ background: "none", border: 0, padding: 0, font: "inherit" }}
         >
-          <div className="avatar">ZU</div>
-          <p className="username">Log out</p>
+          <span className="avatar" aria-hidden="true">ZU</span>
+          <span className="username">{loggingOut ? "Logging out…" : "Log out"}</span>
         </button>
+        {error && <p role="alert">{error}</p>}
       </div>
     </div>
   );

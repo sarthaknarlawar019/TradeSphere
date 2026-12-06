@@ -1,0 +1,7 @@
+{
+  "name": "tradesphere",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/start-dev.js"
+  }
+}

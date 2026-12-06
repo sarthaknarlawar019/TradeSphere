@@ -1,24 +1,42 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
+import { apiUrl, dashboardUrl } from "../../config";
 
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const { state } = useLocation();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setError("");
+    setSubmitting(true);
+
+    const requestOptions = { withCredentials: true, timeout: 15000 };
+    try {
+      await axios.post(
+        `${apiUrl}/login`,
+        { email, password },
+        requestOptions
+      );
+    } catch (err) {
+      setError(err.response?.data?.message || `Unable to reach the TradeSphere API at ${apiUrl}. Try again once the backend is running.`);
+      setSubmitting(false);
+      return;
+    }
 
     try {
-      const response = await axios.post(
-        "http://localhost:3002/login",
-        { email, password },
-        { withCredentials: true }
-      );
-
-      window.location.href = "http://localhost:3000";
+      await axios.get(`${apiUrl}/verify-token`, requestOptions);
+      window.location.replace(dashboardUrl);
     } catch (err) {
-      alert(err.response?.data?.message || "Login failed");
+      setError(err.response?.status === 401
+        ? "Your sign-in cookie could not be saved. Allow cookies for TradeSphere and try again."
+        : "Unable to confirm your TradeSphere session. Please try again.");
+      setSubmitting(false);
     }
   };
 
@@ -35,10 +53,16 @@ function Login() {
 
           <div className="border rounded-3 p-4 p-md-5">
             <form onSubmit={handleSubmit}>
+              {error && <p className="text-danger" role="alert">{error}</p>}
+              {!error && state?.signedUp && (
+                <p className="text-success" role="status">Account created. Log in to continue.</p>
+              )}
               <div className="mb-3">
-                <label className="form-label">Email Address</label>
+                <label className="form-label" htmlFor="login-email">Email Address</label>
                 <input
+                  id="login-email"
                   type="email"
+                  autoComplete="username"
                   className="form-control"
                   placeholder="Enter your email address"
                   value={email}
@@ -48,9 +72,11 @@ function Login() {
               </div>
 
               <div className="mb-4">
-                <label className="form-label">Password</label>
+                <label className="form-label" htmlFor="login-password">Password</label>
                 <input
+                  id="login-password"
                   type="password"
+                  autoComplete="current-password"
                   className="form-control"
                   placeholder="Enter your password"
                   value={password}
@@ -59,14 +85,8 @@ function Login() {
                 />
               </div>
 
-              <div className="d-flex justify-content-end mb-4">
-                <Link to="/forgot-password" className="text-decoration-none small">
-                  Forgot Password?
-                </Link>
-              </div>
-
-              <button type="submit" className="btn btn-primary w-100 py-2">
-                Login
+              <button type="submit" className="btn btn-primary w-100 py-2" disabled={submitting}>
+                {submitting ? "Logging in…" : "Login"}
               </button>
             </form>
 

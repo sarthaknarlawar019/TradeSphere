@@ -1,37 +1,47 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
-
-import axios from "axios";
+import React, { useContext, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "../api";
+import { formatAmount } from "../holdingsTotals";
 
 import GeneralContext from "./GeneralContext";
 
 import "./BuyActionWindow.css";
 
-const BuyActionWindow = ({ uid }) => {
+const BuyActionWindow = ({ stock, mode }) => {
+  const { closeBuyWindow } = useContext(GeneralContext);
+  const navigate = useNavigate();
   const [stockQuantity, setStockQuantity] = useState(1);
-  const [stockPrice, setStockPrice] = useState(0.0);
+  const [stockPrice, setStockPrice] = useState(stock.price);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const orderReference = useRef(null);
+  const action = mode === "SELL" ? "Sell" : "Buy";
 
-  const handleBuyClick = () => {
-    axios.post(
-      "http://localhost:3002/newOrder",
-      {
-        name: uid,
-        qty: stockQuantity,
-        price: stockPrice,
-        mode: "BUY",
-      },
-      { withCredentials: true }
-    );
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setError("");
+    setSubmitting(true);
 
-    GeneralContext.closeBuyWindow();
-  };
-
-  const handleCancelClick = () => {
-    GeneralContext.closeBuyWindow();
+    try {
+      orderReference.current ??= crypto.randomUUID();
+      await api.post("/newOrder", {
+        name: stock.name,
+        qty: Number(stockQuantity),
+        price: Number(stockPrice),
+        mode,
+        clientOrderId: orderReference.current,
+      });
+      closeBuyWindow();
+      navigate("/orders");
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to save your order. Please try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="container" id="buy-window" draggable="true">
+    <form className="container" id="buy-window" onSubmit={handleSubmit} aria-label={`${action} ${stock.name}`}>
       <div className="regular-order">
         <div className="inputs">
           <fieldset>
@@ -40,7 +50,14 @@ const BuyActionWindow = ({ uid }) => {
               type="number"
               name="qty"
               id="qty"
-              onChange={(e) => setStockQuantity(e.target.value)}
+              aria-label="Quantity"
+              min="1"
+              required
+              disabled={submitting}
+              onChange={(e) => {
+                orderReference.current = null;
+                setStockQuantity(e.target.value);
+              }}
               value={stockQuantity}
             />
           </fieldset>
@@ -50,8 +67,15 @@ const BuyActionWindow = ({ uid }) => {
               type="number"
               name="price"
               id="price"
-              step="0.05"
-              onChange={(e) => setStockPrice(e.target.value)}
+              aria-label="Price"
+              min="0.01"
+              step="0.01"
+              required
+              disabled={submitting}
+              onChange={(e) => {
+                orderReference.current = null;
+                setStockPrice(e.target.value);
+              }}
               value={stockPrice}
             />
           </fieldset>
@@ -59,17 +83,18 @@ const BuyActionWindow = ({ uid }) => {
       </div>
 
       <div className="buttons">
-        <span>Margin required ₹140.65</span>
+        <span>{stock.name} · Order value ₹{formatAmount(stockQuantity * stockPrice)}</span>
         <div>
-          <Link className="btn btn-blue" onClick={handleBuyClick}>
-            Buy
-          </Link>
-          <Link to="" className="btn btn-grey" onClick={handleCancelClick}>
+          <button className="btn btn-blue" type="submit" disabled={submitting}>
+            {submitting ? "Saving…" : action}
+          </button>
+          <button className="btn btn-grey" type="button" onClick={closeBuyWindow} disabled={submitting}>
             Cancel
-          </Link>
+          </button>
         </div>
       </div>
-    </div>
+      {error && <p role="alert">{error}</p>}
+    </form>
   );
 };
 

@@ -11,9 +11,11 @@ root.render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthGuard>
-        <Routes>
-          <Route path='/*' element={<Home />} />
-        </Routes>
+        {(user) => (
+          <Routes>
+            <Route path='/*' element={<Home user={user} />} />
+          </Routes>
+        )}
       </AuthGuard>
     </BrowserRouter>
   </React.StrictMode>

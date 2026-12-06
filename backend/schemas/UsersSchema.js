@@ -1,5 +1,12 @@
 const { Schema } = require("mongoose");
 
+const PaperTransferSchema = new Schema({
+  reference: String,
+  type: String,
+  amountPaise: Number,
+  createdAt: Date,
+}, { _id: false });
+
 const UsersSchema = new Schema({
   name: {
     type: String,
@@ -14,6 +21,11 @@ const UsersSchema = new Schema({
   password: {
     type: String,
     required: true,
+  },
+  paperFunds: {
+    balancePaise: Number,
+    version: Number,
+    transfers: [PaperTransferSchema],
   },
 });
 
