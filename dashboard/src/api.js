@@ -1,7 +1,8 @@
 import axios from "axios";
 
 const host = window.location.hostname;
-const frontendUrl = process.env.REACT_APP_FRONTEND_URL || `http://${host}:3001`;
+const frontendPort = process.env.REACT_APP_FRONTEND_PORT || "3001";
+const frontendUrl = process.env.REACT_APP_FRONTEND_URL || `http://${host}:${frontendPort}`;
 export const loginUrl = new URL("/login", frontendUrl).href;
 
 const api = axios.create({

@@ -1,0 +1,30 @@
+services:
+  backend:
+    image: sarthak910/tradesphere-backend:1.0
+    env_file:
+      - ./backend/.env
+    ports:
+      - "3002:3002"
+    networks:
+      - tradesphere-network
+    restart: unless-stopped
+
+  frontend:
+    image: sarthak910/tradesphere-frontend:1.0
+    ports:
+      - "3000:80"
+    networks:
+      - tradesphere-network
+    restart: unless-stopped
+
+  dashboard:
+    image: sarthak910/tradesphere-dashboard:1.0
+    ports:
+      - "3001:80"
+    networks:
+      - tradesphere-network
+    restart: unless-stopped
+
+networks:
+  tradesphere-network:
+    external: true
