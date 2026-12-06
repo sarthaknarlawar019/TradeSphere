@@ -87,3 +87,20 @@
 .stock-chart__canvas {
   height: clamp(12rem, 47vh, 24rem);
 }
+
+.stock-chart__session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.stock-chart__session p {
+  margin: 0;
+}
+
+.stock-chart__session select {
+  width: auto;
+}

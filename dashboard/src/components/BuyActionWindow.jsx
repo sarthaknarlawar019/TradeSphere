@@ -6,25 +6,26 @@ import useDashboardData from "../useDashboardData";
 import GeneralContext from "./GeneralContext";
 import "./BuyActionWindow.css";
 
-const BuyActionWindow = ({ stock, mode }) => {
+const BuyActionWindow = ({ stock, mode, quotesUnavailable, refreshQuotes }) => {
   const { closeBuyWindow } = useContext(GeneralContext);
   const navigate = useNavigate();
   const dialog = useRef(null);
-  const orderReference = useRef(null);
+  const pendingOrder = useRef(null);
   const [quantity, setQuantity] = useState("1");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const buying = mode === "BUY";
   const action = buying ? "Buy" : "Sell";
   const account = useDashboardData(buying ? "/funds" : "/allHoldings");
-  const quotePaise = Math.round(stock.price * 100);
+  const quotePaise = pendingOrder.current?.expectedPricePaise ?? stock.pricePaise;
   const owned = !buying && account.data
     ? account.data.filter((holding) => holding.name === stock.name).reduce((sum, holding) => sum + holding.qty, 0)
     : 0;
   const maximum = buying && account.data ? Math.floor(account.data.balancePaise / quotePaise) : owned;
   const shares = Number(quantity);
   const validQuantity = Number.isSafeInteger(shares) && shares >= 1 && shares <= maximum;
-  const pending = orderReference.current !== null;
+  const pending = pendingOrder.current !== null;
+  const canSubmit = validQuantity && stock.marketOpen && !quotesUnavailable;
 
   useEffect(() => {
     const modal = dialog.current;
@@ -34,22 +35,23 @@ const BuyActionWindow = ({ stock, mode }) => {
 
   const submitOrder = async (event) => {
     event.preventDefault();
-    if (submitting || (!validQuantity && !pending)) return;
+    if (submitting || (!canSubmit && !pending)) return;
     setError("");
     setSubmitting(true);
 
     try {
-      orderReference.current ??= crypto.randomUUID();
-      await api.post("/newOrder", {
-        name: stock.name, qty: shares, mode, clientOrderId: orderReference.current,
-      });
+      pendingOrder.current ??= {
+        name: stock.name, qty: shares, mode, clientOrderId: crypto.randomUUID(), expectedPricePaise: quotePaise,
+      };
+      await api.post("/newOrder", pendingOrder.current);
       closeBuyWindow();
       navigate("/orders");
     } catch (err) {
       const response = err.response;
       if (response && [400, 409, 422].includes(response.status)) {
-        orderReference.current = null;
+        pendingOrder.current = null;
         account.retry();
+        if (response.status === 409) refreshQuotes();
       }
       setError(response?.data?.message || "Unable to confirm your order. Retry to check its status.");
       setSubmitting(false);
@@ -76,7 +78,7 @@ const BuyActionWindow = ({ stock, mode }) => {
           </label>
           <label>
             Price (₹)
-            <input className="workspace-input" readOnly value={formatAmount(stock.price)} />
+            <input className="workspace-input" readOnly value={formatAmount(quotePaise / 100)} />
           </label>
         </div>
         {account.loading && <p className="workspace-muted" role="status">Checking {buying ? "available balance" : "holdings"}...</p>}
@@ -95,9 +97,11 @@ const BuyActionWindow = ({ stock, mode }) => {
           <p className="order-ticket__value">{buying ? "Order cost" : "Sale proceeds"} <strong>₹{formatAmount(shares * quotePaise / 100)}</strong></p>
         )}
         {error && <p role="alert" className="portfolio-value--loss">{error}</p>}
+        {!stock.marketOpen && <p className="workspace-muted">Market closed. Orders are accepted weekdays from 9:15 AM to 3:30 PM IST.</p>}
+        {quotesUnavailable && <p className="workspace-muted">Checking the latest price...</p>}
         <div className="portfolio-page__actions">
           <button className={`portfolio-button order-ticket__submit ${buying ? "buy" : "sell"}`} type="submit"
-            disabled={submitting || (!validQuantity && !pending)}>
+            disabled={submitting || (!canSubmit && !pending)}>
             {submitting ? "Placing order..." : pending ? "Retry order" : `${action} shares`}
           </button>
           <button className="portfolio-button portfolio-button--secondary" type="button" onClick={closeBuyWindow} disabled={submitting}>Cancel</button>

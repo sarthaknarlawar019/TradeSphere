@@ -144,10 +144,10 @@
   font-weight: 600;
 }
 
-.portfolio-page .portfolio-value--profit {
+:is(.portfolio-page, .dashboard-container, .workspace-header) .portfolio-value--profit {
   color: #16734c;
 }
 
-.portfolio-page .portfolio-value--loss {
+:is(.portfolio-page, .dashboard-container, .workspace-header) .portfolio-value--loss {
   color: #ad302b;
 }

@@ -7,9 +7,9 @@ import "./PortfolioPages.css";
 
 const transferDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
 const upiMethods = [
-  { id: "phonepe", label: "PhonePe", mark: "पे" },
-  { id: "google-pay", label: "Google Pay", mark: "G" },
-  { id: "paytm", label: "Paytm", mark: "Pay" },
+  { id: "phonepe", label: "PhonePe", logo: "/media/images/phonepe.svg", wordmark: true },
+  { id: "google-pay", label: "Google Pay", logo: "/media/images/google-pay.png" },
+  { id: "paytm", label: "Paytm", logo: "/media/images/paytm.png" },
 ];
 const presets = [1000, 5000, 10000];
 
@@ -147,7 +147,7 @@ const Funds = () => {
                       {upiMethods.map((option) => (
                         <label key={option.id} className="funds-method">
                           <input type="radio" name="upi-method" value={option.id} checked={method === option.id} onChange={() => setMethod(option.id)} />
-                          <span className={`funds-method__mark funds-method__mark--${option.id}`} aria-hidden="true">{option.mark}</span>
+                          <img className={option.wordmark ? "funds-method__logo funds-method__logo--wordmark" : "funds-method__logo"} src={option.logo} alt="" />
                           <span>{option.label}</span>
                         </label>
                       ))}

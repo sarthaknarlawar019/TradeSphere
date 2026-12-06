@@ -1,9 +1,6 @@
 import React, { useContext, useState } from "react";
-import {
-  BarChartOutlined, KeyboardArrowDown, KeyboardArrowUp, StarBorderRounded, StarRounded,
-} from "@mui/icons-material";
-import useDashboardData from "../useDashboardData";
-import { formatAmount } from "../holdingsTotals";
+import { BarChartOutlined, KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
+import { formatAmount, valueTone } from "../holdingsTotals";
 import { DoughnutChart } from "./DoughnoutChart";
 import GeneralContext from "./GeneralContext";
 import "./WatchList.css";
@@ -11,37 +8,23 @@ import "./WatchList.css";
 const colors = [
   "#ff6384", "#36a2eb", "#ffce56", "#4bc0c0", "#9966ff",
   "#ff9f40", "#6cb36c", "#8b9af4", "#e37ab2",
+  "#5bbfd6", "#b98746", "#618d76", "#c37d67", "#9ba847", "#7b6aab",
 ];
+const quoteTime = new Intl.DateTimeFormat("en-IN", {
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata",
+});
 
-const readFavorites = (storageKey) => {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(storageKey));
-    return Array.isArray(saved) ? saved.filter((name) => typeof name === "string") : [];
-  } catch {
-    return [];
-  }
-};
-
-const WatchList = ({ userId }) => {
-  const { data: instruments, loading, error, retry } = useDashboardData("/instruments", false);
-  const storageKey = `tradesphere:watchlist:${userId}`;
-  const [favorites, setFavorites] = useState(() => readFavorites(storageKey));
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
+const WatchList = ({ market }) => {
+  const { data: instruments, loading, error, stale, retry } = market;
   const [query, setQuery] = useState("");
   const [tapped, setTapped] = useState(null);
   const { openBuyWindow, openChart } = useContext(GeneralContext);
-  const visible = (instruments || []).filter(({ name }) =>
-    name.includes(query.trim().toUpperCase()) && (!favoritesOnly || favorites.includes(name)));
-
-  const toggleFavorite = (name) => {
-    const next = favorites.includes(name) ? favorites.filter((item) => item !== name) : [...favorites, name];
-    setFavorites(next);
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // Favorites remain available for this session if browser storage is disabled.
-    }
-  };
+  const marketOpen = instruments?.[0]?.marketOpen;
+  const lastUpdated = instruments?.reduce((latest, { updatedAt }) =>
+    updatedAt && updatedAt > latest ? updatedAt : latest, "");
+  const search = query.trim().toUpperCase();
+  const visible = (instruments || []).filter(({ name, displayName }) =>
+    name.includes(search) || displayName?.toUpperCase().includes(search));
 
   return (
     <aside className="watchlist-container trading-watchlist" id="watchlist" aria-label="Watchlist">
@@ -57,10 +40,21 @@ const WatchList = ({ userId }) => {
         />
         {instruments && <span className="counts">{visible.length} / {instruments.length}</span>}
       </div>
-      <div className="watchlist-filters" role="group" aria-label="Watchlist filter">
-        <button type="button" aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)}>Watchlist</button>
-        <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(true)}>Favorites ({favorites.length})</button>
-        <span>Reference prices</span>
+      <div className="watchlist-heading">
+        <strong>Watchlist</strong>
+        {instruments?.length > 0 && (
+          <>
+            <span title="Orders are available weekdays from 9:15 AM to 3:30 PM IST">
+              {stale ? "Prices unavailable" : marketOpen ? "Market open" : "After-hours simulation"}
+            </span>
+            {!stale && (
+              <small>
+                Every 30 seconds
+                {lastUpdated && <> · Last tick <time dateTime={lastUpdated}>{quoteTime.format(new Date(lastUpdated))} IST</time></>}
+              </small>
+            )}
+          </>
+        )}
       </div>
       {loading && <p className="workspace-empty" role="status">Loading instruments...</p>}
       {error && (
@@ -70,20 +64,20 @@ const WatchList = ({ userId }) => {
       )}
       {instruments && !visible.length && (
         <p className="workspace-empty" role="status">
-          {favoritesOnly && !favorites.length ? "Star an instrument to save it here." : "No matching instruments."}
+          No matching instruments.
         </p>
       )}
 
       <ul className="watchlist-rows">
         {visible.map((stock) => {
-          const starred = favorites.includes(stock.name);
-          const tone = stock.isDown ? "down" : "up";
+          const priceTone = valueTone(stock.tickChange) ?? "";
           return (
             <li key={stock.name} className={tapped === stock.name ? "watchlist-row--tapped" : undefined}>
               <button
                 type="button"
-                className={`watchlist-symbol ${tone}`}
-                aria-label={`${stock.name} actions and chart`}
+                className={`watchlist-symbol ${priceTone}`}
+                aria-label={`${stock.name} actions`}
+                title={stock.displayName}
                 onClick={() => {
                   if (window.matchMedia("(hover: none)").matches) {
                     setTapped(tapped === stock.name ? null : stock.name);
@@ -94,19 +88,20 @@ const WatchList = ({ userId }) => {
               >
                 {stock.name}
               </button>
-              <div className={`watchlist-quote ${tone}`}>
-                <span>{stock.percent}</span>
-                {stock.isDown ? <KeyboardArrowDown fontSize="small" /> : <KeyboardArrowUp fontSize="small" />}
-                <span className="watchlist-price">₹{formatAmount(stock.price)}</span>
+              <div className="watchlist-quote">
+                <span title="Change from previous close" className={valueTone(stock.change)}>{stock.percent}</span>
+                {stock.tickChange < 0 && <KeyboardArrowDown className={priceTone} fontSize="small" />}
+                {stock.tickChange > 0 && <KeyboardArrowUp className={priceTone} fontSize="small" />}
+                <span className={`watchlist-price ${priceTone}`} title="Color shows the move since the previous quote">
+                  ₹{formatAmount(stock.price)}
+                </span>
               </div>
               <div className="watchlist-row-actions">
                 <button className="buy" type="button" aria-label={`Buy ${stock.name}`} onClick={() => openBuyWindow(stock, "BUY")}>Buy</button>
                 <button className="sell" type="button" aria-label={`Sell ${stock.name}`} onClick={() => openBuyWindow(stock, "SELL")}>Sell</button>
-                <button className="action" type="button" title="Price chart" aria-label={`Analyze ${stock.name}`} onClick={() => openChart(stock)}>
+                <button className="watchlist-chart-button" type="button" title="Price chart"
+                  aria-label={`Price chart for ${stock.name}`} onClick={() => openChart(stock)}>
                   <BarChartOutlined fontSize="small" />
-                </button>
-                <button className="action watchlist-favorite" type="button" title="Favorite" aria-label={`Favorite ${stock.name}`} aria-pressed={starred} onClick={() => toggleFavorite(stock.name)}>
-                  {starred ? <StarRounded fontSize="small" /> : <StarBorderRounded fontSize="small" />}
                 </button>
               </div>
             </li>

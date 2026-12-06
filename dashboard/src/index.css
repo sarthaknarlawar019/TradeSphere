@@ -240,10 +240,6 @@ code {
   margin-top: 2%;
 }
 
-.row .col:last-child h5 {
-  color: rgb(72, 194, 55);
-}
-
 /* sudo selector */
 .item:hover {
   cursor: pointer;
@@ -466,10 +462,6 @@ hr {
   color: rgb(153, 153, 153);
   font-weight: 300;
   margin-top: 2%;
-}
-
-.row .col:last-child h5 {
-  color: rgb(72, 194, 55);
 }
 
 /* sudo selector */

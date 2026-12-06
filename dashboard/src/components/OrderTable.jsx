@@ -18,7 +18,7 @@ const OrderTable = ({ orders, label }) => (
         {orders.map((order) => (
           <tr key={order._id}>
             <th scope="row">{order.name}</th>
-            <td><span className={`order-side order-side--${order.mode.toLowerCase()}`}>{order.mode}</span></td>
+            <td>{order.mode === "BUY" ? "Buy" : order.mode === "SELL" ? "Sell" : order.mode}</td>
             <td>{order.qty}</td>
             <td>₹{formatAmount(order.price)}</td>
             <td>₹{formatAmount(order.price * order.qty)}</td>

@@ -1,12 +1,12 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import useDashboardData from "../useDashboardData";
-import { getHoldingsTotals, formatAmount } from "../holdingsTotals";
+import useDashboardData, { quoteRefreshMs } from "../useDashboardData";
+import { getHoldingsTotals, formatAmount, valueTone } from "../holdingsTotals";
 import OrderTable from "./OrderTable";
 import "./PortfolioPages.css";
 
 const Summary = ({ user }) => {
-  const holdings = useDashboardData("/allHoldings");
+  const holdings = useDashboardData("/allHoldings", true, quoteRefreshMs);
   const funds = useDashboardData("/funds");
   const orders = useDashboardData("/orders?limit=5");
   const { invested, currentValue, profit, change } = getHoldingsTotals(holdings.data || []);
@@ -31,14 +31,15 @@ const Summary = ({ user }) => {
       <section className="original-overview__section" aria-labelledby="overview-holdings">
         <h2 id="overview-holdings">Holdings{holdings.data && ` (${holdings.data.length})`}</h2>
         {holdings.loading && <p role="status">Loading holdings...</p>}
+        {holdings.stale && <p className="workspace-muted" role="status">Showing the last available prices.</p>}
         {holdings.error && <p role="alert">Holdings unavailable. <button type="button" className="workspace-text-button" onClick={holdings.retry}>Retry</button></p>}
         {holdings.data && (
           <div className="original-overview__data">
             <div>
-              <strong className={profit < 0 ? "down" : profit > 0 ? "up" : undefined}>
-                {profit < 0 ? "−" : ""}₹{formatAmount(Math.abs(profit))} <small>{change}</small>
+              <strong className={valueTone(profit)}>
+                {profit < 0 ? "−" : profit > 0 ? "+" : ""}₹{formatAmount(Math.abs(profit))} <small>{change}</small>
               </strong>
-              <p>Unrealized P&amp;L</p>
+              <p title="Uses prices from the latest 30-second market tick">Unrealized P&amp;L</p>
             </div>
             <dl>
               <div><dt>Current value</dt><dd>₹{formatAmount(currentValue)}</dd></div>

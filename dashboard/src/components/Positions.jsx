@@ -1,21 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { formatAmount } from "../holdingsTotals";
-import useDashboardData from "../useDashboardData";
+import { formatAmount, formatProfit, valueTone } from "../holdingsTotals";
+import useDashboardData, { quoteRefreshMs } from "../useDashboardData";
 import "./PortfolioPages.css";
 
 const formatPrice = (value) => Number.isFinite(value) ? formatAmount(value) : "—";
 
-const formatProfit = (value) =>
-  Number.isFinite(value) ? `${value > 0 ? "+" : ""}${formatAmount(value)}` : "—";
-
-const valueClass = (value) => {
-  if (value > 0) return "portfolio-value--profit";
-  if (value < 0) return "portfolio-value--loss";
-};
-
 const Positions = () => {
-  const { data: positions, loading, error, retry } = useDashboardData("/allPositions");
+  const { data: positions, loading, error, retry, stale } = useDashboardData("/allPositions", true, quoteRefreshMs);
   const rows = (positions || []).map((position) => ({
     ...position,
     unrealized: position.unrealizedProfit ?? ([position.qty, position.price, position.avg].every(Number.isFinite)
@@ -35,6 +27,7 @@ const Positions = () => {
       </header>
 
       {loading && <p className="portfolio-page__notice" role="status">Loading positions…</p>}
+      {stale && <p className="workspace-muted" role="status">Showing the last available prices.</p>}
       {error && (
         <p className="portfolio-page__notice" role="alert">
           Unable to load positions.{" "}
@@ -57,11 +50,11 @@ const Positions = () => {
             </div>
             <div className="portfolio-stat">
               <span>Unrealized P&amp;L (₹)</span>
-              <strong className={valueClass(unrealized)}>{formatProfit(unrealized)}</strong>
+              <strong className={valueTone(unrealized)}>{formatProfit(unrealized)}</strong>
             </div>
             <div className="portfolio-stat">
               <span>Realized P&amp;L (₹)</span>
-              <strong className={valueClass(realized)}>{formatProfit(realized)}</strong>
+              <strong className={valueTone(realized)}>{formatProfit(realized)}</strong>
             </div>
           </div>
           <div className="portfolio-table order-table" role="region" aria-label="Position details" tabIndex={0}>
@@ -88,9 +81,9 @@ const Positions = () => {
                     <td>{stock.sold ?? "—"}</td>
                     <td>{stock.qty ?? "—"}</td>
                     <td>{formatPrice(stock.avg)}</td>
-                    <td>{formatPrice(stock.price)}</td>
-                    <td className={valueClass(stock.unrealized)}>{formatProfit(stock.unrealized)}</td>
-                    <td className={valueClass(stock.realized)}>{formatProfit(stock.realized)}</td>
+                    <td className={valueTone(stock.tickChange)}>{formatPrice(stock.price)}</td>
+                    <td className={valueTone(stock.unrealized)}>{formatProfit(stock.unrealized)}</td>
+                    <td className={valueTone(stock.realized)}>{formatProfit(stock.realized)}</td>
                   </tr>
                 ))}
               </tbody>

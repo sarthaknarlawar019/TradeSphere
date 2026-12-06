@@ -1,16 +1,34 @@
 import React from "react";
-import useDashboardData from "../useDashboardData";
-import { getHoldingsTotals, formatAmount } from "../holdingsTotals";
+import useDashboardData, { quoteRefreshMs } from "../useDashboardData";
+import {
+  getHoldingValues,
+  getHoldingsTotals,
+  formatAmount,
+  formatProfit,
+  valueTone,
+} from "../holdingsTotals";
 import { VerticalGraph } from "./VerticalGraph";
+import "./PortfolioPages.css";
 
 const Holdings = () => {
-  const { data: allHoldings, loading, error } = useDashboardData("/allHoldings");
+  const {
+    data: allHoldings,
+    loading,
+    error,
+    stale,
+  } = useDashboardData("/allHoldings", true, quoteRefreshMs);
 
   if (loading) return <p role="status">Loading holdings…</p>;
-  if (error) return <p role="alert">Unable to load holdings. Please refresh the page to try again.</p>;
+  if (error)
+    return (
+      <p role="alert">
+        Unable to load holdings. Please refresh the page to try again.
+      </p>
+    );
   if (!allHoldings.length) return <h3 className="title">Holdings (0)</h3>;
 
-  const { invested, currentValue, profit, change } = getHoldingsTotals(allHoldings);
+  const { invested, currentValue, profit, change } =
+    getHoldingsTotals(allHoldings);
   const labels = allHoldings.map((subArray) => subArray["name"]);
 
   const data = {
@@ -19,7 +37,13 @@ const Holdings = () => {
       {
         label: "Stock Price",
         data: allHoldings.map((stock) => stock.price),
-        backgroundColor: "rgba(255, 99, 132, 0.5)",
+        backgroundColor: allHoldings.map(({ tickChange }) =>
+          tickChange > 0
+            ? "#16734c99"
+            : tickChange < 0
+              ? "#ad302b99"
+              : "#8b97a499",
+        ),
       },
     ],
   };
@@ -43,6 +67,7 @@ const Holdings = () => {
   return (
     <>
       <h3 className="title">Holdings ({allHoldings.length})</h3>
+      {stale && <p role="status">Showing the last available prices.</p>}
 
       <div className="order-table">
         <table>
@@ -60,23 +85,27 @@ const Holdings = () => {
           </thead>
           <tbody>
             {allHoldings.map((stock) => {
-              const curValue = stock.price * stock.qty;
-              const isProfit = curValue - stock.avg * stock.qty >= 0.0;
-              const profClass = isProfit ? "profit" : "loss";
-              const dayClass = stock.isLoss ? "loss" : "profit";
+              const { valuePaise, profit: stockProfit } =
+                getHoldingValues(stock);
 
               return (
                 <tr key={stock._id}>
                   <td>{stock.name}</td>
                   <td>{stock.qty}</td>
                   <td>{stock.avg.toFixed(2)}</td>
-                  <td>{stock.price.toFixed(2)}</td>
-                  <td>{curValue.toFixed(2)}</td>
-                  <td className={profClass}>
-                    {(curValue - stock.avg * stock.qty).toFixed(2)}
+                  <td className={valueTone(stock.tickChange)}>
+                    {formatAmount(stock.price)}
                   </td>
-                  <td className={profClass}>{stock.net}</td>
-                  <td className={dayClass}>{stock.day}</td>
+                  <td>{formatAmount(valuePaise / 100)}</td>
+                  <td className={valueTone(stockProfit)}>
+                    {formatProfit(stockProfit)}
+                  </td>
+                  <td className={valueTone(Number.parseFloat(stock.net))}>
+                    {stock.net}
+                  </td>
+                  <td className={valueTone(Number.parseFloat(stock.day))}>
+                    {stock.day}
+                  </td>
                 </tr>
               );
             })}
@@ -94,7 +123,9 @@ const Holdings = () => {
           <p>Current value</p>
         </div>
         <div className="col">
-          <h5>{formatAmount(profit)} ({change})</h5>
+          <h5 className={valueTone(profit)}>
+            {formatProfit(profit)} ({change})
+          </h5>
           <p>P&L</p>
         </div>
       </div>

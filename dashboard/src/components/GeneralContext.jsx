@@ -4,9 +4,10 @@ import StockChart from "./StockChart";
 
 const GeneralContext = React.createContext(null);
 
-export const GeneralContextProvider = ({ children }) => {
+export const GeneralContextProvider = ({ children, market }) => {
   const [ticket, setTicket] = useState(null);
   const closeBuyWindow = () => setTicket(null);
+  const stock = ticket && (market.data?.find((quote) => quote.name === ticket.stock.name) ?? ticket.stock);
 
   return (
     <GeneralContext.Provider value={{
@@ -15,8 +16,9 @@ export const GeneralContextProvider = ({ children }) => {
       closeBuyWindow,
     }}>
       {children}
-      {ticket?.mode && <BuyActionWindow key={`${ticket.stock.name}-${ticket.mode}`} {...ticket} />}
-      {ticket && !ticket.mode && <StockChart key={ticket.stock.name} stock={ticket.stock} onClose={closeBuyWindow} />}
+      {ticket?.mode && <BuyActionWindow key={`${stock.name}-${ticket.mode}`} stock={stock} mode={ticket.mode}
+        quotesUnavailable={market.stale || market.loading || market.error} refreshQuotes={market.retry} />}
+      {ticket && !ticket.mode && <StockChart key={stock.name} stock={stock} onClose={closeBuyWindow} />}
     </GeneralContext.Provider>
   );
 };

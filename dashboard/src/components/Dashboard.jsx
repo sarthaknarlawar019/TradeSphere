@@ -11,12 +11,14 @@ import Profile from "./Profile";
 import Summary from "./Summary";
 import WatchList from "./WatchList";
 import { GeneralContextProvider } from "./GeneralContext";
+import useDashboardData, { quoteRefreshMs } from "../useDashboardData";
 
 const Dashboard = ({ user }) => {
+  const market = useDashboardData("/instruments", false, quoteRefreshMs);
   return (
     <div className="dashboard-container">
-      <GeneralContextProvider>
-        <WatchList key={user.id} userId={user.id} />
+      <GeneralContextProvider market={market}>
+        <WatchList market={market} />
       </GeneralContextProvider>
       <main className="content workspace-content">
         <Routes>

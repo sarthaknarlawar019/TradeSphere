@@ -1,6 +1,6 @@
 import React from "react";
 import Menu from "./Menu";
-import { formatAmount } from "../holdingsTotals";
+import { formatAmount, valueTone } from "../holdingsTotals";
 import "./Workspace.css";
 
 const closingSnapshot = {
@@ -20,9 +20,9 @@ const TopBar = ({ user }) => (
         {closingSnapshot.indices.map(({ name, value, change }) => (
           <div key={name} className="workspace-market__quote">
             <dt>{name}</dt>
-            <dd>
+            <dd className={valueTone(change)}>
               <span>{formatAmount(value)}</span>
-              <span className={change > 0 ? "index-rise" : change < 0 ? "index-fall" : undefined}>
+              <span>
                 {change > 0 ? "+" : ""}{change.toFixed(2)}%
               </span>
             </dd>
