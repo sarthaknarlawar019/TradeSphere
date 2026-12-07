@@ -56,9 +56,8 @@ function Team() {
 
           <p>
             Connect with us:
-            <a href="#"> LinkedIn</a>
-            {" | "}
-            <a href="#">GitHub</a>
+            {" "}
+            <a href="https://github.com/sarthaknarlawar019/TradeSphere">GitHub</a>
           </p>
         </div>
       </div>

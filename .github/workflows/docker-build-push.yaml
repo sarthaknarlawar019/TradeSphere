@@ -2,187 +2,180 @@ name: TradeSphere CI/CD
 
 on:
   pull_request:
-    branches:
-      - cicd
-
+    branches: [main, cicd]
   push:
-    branches:
-      - cicd
-
+    branches: [main, cicd]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tradesphere-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/cicd' }}
 
 jobs:
   quality-checks:
-    name: Quality Checks
+    name: Quality Checks (${{ matrix.app }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend, dashboard]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: 24
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
           cache: npm
-          cache-dependency-path: |
-            backend/package-lock.json
-            frontend/package-lock.json
-            dashboard/package-lock.json
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
 
-      - name: Install backend dependencies
-        run: npm ci --prefix backend
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
 
-      - name: Install frontend dependencies
-        run: npm ci --prefix frontend
+      - name: Lint
+        run: npm run lint -- --max-warnings=0
 
-      - name: Install dashboard dependencies
-        run: npm ci --prefix dashboard
+      - name: Run backend tests
+        if: matrix.app == 'backend'
+        run: npm test
 
-      - name: Lint backend
-        run: npm run lint --prefix backend
+      - name: Run React tests
+        if: matrix.app != 'backend'
+        run: npm test -- --watchAll=false --runInBand --passWithNoTests
 
-      - name: Lint frontend
-        run: npm run lint --prefix frontend
-
-      - name: Lint dashboard
-        run: npm run lint --prefix dashboard
-
-      - name: Build frontend
-        run: npm run build --prefix frontend
-        env:
-          CI: "false"
-
-      - name: Build dashboard
-        run: npm run build --prefix dashboard
-        env:
-          CI: "false"
+      - name: Build React app
+        if: matrix.app != 'backend'
+        run: npm run build
 
   docker-validation:
-    name: Docker Build and Security Scan
+    name: Docker Build and Scan (${{ matrix.app }})
     runs-on: ubuntu-latest
-    needs: quality-checks
-    if: github.ref == 'refs/heads/cicd' && github.event_name != 'pull_request'
     timeout-minutes: 30
-
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: backend
-            context: ./backend
-            image: tradesphere-backend
-
-          - name: frontend
-            context: ./frontend
-            image: tradesphere-frontend
-
-          - name: dashboard
-            context: ./dashboard
-            image: tradesphere-dashboard
+          - app: backend
+            build-args: ''
+          - app: frontend
+            build-args: REACT_APP_DASHBOARD_PORT=3001
+          - app: dashboard
+            build-args: REACT_APP_FRONTEND_PORT=3000
+    env:
+      IMAGE: tradesphere-${{ matrix.app }}:${{ github.sha }}
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-      - name: Generate Docker tag
-        id: meta
-        run: echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v3
 
       - name: Build Docker image
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: ./${{ matrix.app }}
+          platforms: linux/amd64
           load: true
-          tags: ${{ env.DOCKERHUB_USERNAME }}/${{ matrix.image }}:${{ steps.meta.outputs.sha_short }}
-          build-args: |
-            REACT_APP_DASHBOARD_PORT=3001
-            REACT_APP_FRONTEND_PORT=3000
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          tags: ${{ env.IMAGE }}
+          build-args: ${{ matrix.build-args }}
+          cache-from: type=gha,scope=tradesphere-${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=tradesphere-${{ matrix.app }}
 
-      - name: Scan Docker image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.DOCKERHUB_USERNAME }}/${{ matrix.image }}:${{ steps.meta.outputs.sha_short }}
+          image-ref: ${{ env.IMAGE }}
+          scanners: vuln
           format: table
-          exit-code: "1"
+          exit-code: '1'
           ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
 
-      - name: Save validated Docker image
-        run: |
-          docker save \
-            -o ${{ matrix.name }}.tar \
-            ${{ env.DOCKERHUB_USERNAME }}/${{ matrix.image }}:${{ steps.meta.outputs.sha_short }}
+      - name: Save scanned image
+        if: github.ref == 'refs/heads/cicd' && github.event_name != 'pull_request'
+        run: docker save --output "${{ matrix.app }}.tar" "$IMAGE"
 
-      - name: Upload validated image
+      - name: Upload scanned image
+        if: github.ref == 'refs/heads/cicd' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: image-${{ matrix.name }}
-          path: ${{ matrix.name }}.tar
+          name: image-${{ matrix.app }}
+          path: ${{ matrix.app }}.tar
           if-no-files-found: error
           retention-days: 1
+          compression-level: 1
+          overwrite: true
+
+  ci:
+    name: CI Required Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [quality-checks, docker-validation]
+    if: ${{ always() }}
+    steps:
+      - name: Require all validation jobs to pass
+        env:
+          QUALITY_RESULT: ${{ needs.quality-checks.result }}
+          DOCKER_RESULT: ${{ needs.docker-validation.result }}
+        run: |
+          echo "Quality checks: $QUALITY_RESULT"
+          echo "Docker validation: $DOCKER_RESULT"
+          [[ "$QUALITY_RESULT" == success && "$DOCKER_RESULT" == success ]]
 
   publish:
     name: Publish Docker Images
     runs-on: ubuntu-latest
-    needs: docker-validation
-    if: github.ref == 'refs/heads/cicd' && github.event_name != 'pull_request'
     timeout-minutes: 20
+    needs: ci
+    if: github.ref == 'refs/heads/cicd' && github.event_name != 'pull_request'
+    permissions: {}
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
 
     steps:
-      - name: Generate Docker tag
-        id: meta
-        run: echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
-      - name: Download validated images
+      - name: Download scanned images
         uses: actions/download-artifact@v4
         with:
           pattern: image-*
-          path: ./images
+          path: images
           merge-multiple: true
 
-      - name: Load validated Docker images
+      - name: Load scanned images
         run: |
-          docker load -i images/backend.tar
-          docker load -i images/frontend.tar
-          docker load -i images/dashboard.tar
-
-      - name: Tag images as latest
-        run: |
-          for image in tradesphere-backend tradesphere-frontend tradesphere-dashboard
-          do
-            docker tag \
-              ${{ env.DOCKERHUB_USERNAME }}/$image:${{ steps.meta.outputs.sha_short }} \
-              ${{ env.DOCKERHUB_USERNAME }}/$image:latest
+          for app in backend frontend dashboard; do
+            docker load --input "images/$app.tar"
+            docker image inspect "tradesphere-$app:$GITHUB_SHA" >/dev/null
           done
 
-      - name: Login to Docker Hub
+      - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Push Docker images
+      - name: Push commit tags
         run: |
-          for image in tradesphere-backend tradesphere-frontend tradesphere-dashboard
-          do
-            docker push ${{ env.DOCKERHUB_USERNAME }}/$image:${{ steps.meta.outputs.sha_short }}
-            docker push ${{ env.DOCKERHUB_USERNAME }}/$image:latest
+          for app in backend frontend dashboard; do
+            repository="docker.io/$DOCKERHUB_USERNAME/tradesphere-$app"
+            docker tag "tradesphere-$app:$GITHUB_SHA" "$repository:$GITHUB_SHA"
+            docker push "$repository:$GITHUB_SHA"
+          done
+
+      - name: Update latest tags
+        run: |
+          for app in backend frontend dashboard; do
+            repository="docker.io/$DOCKERHUB_USERNAME/tradesphere-$app"
+            docker tag "$repository:$GITHUB_SHA" "$repository:latest"
+            docker push "$repository:latest"
           done

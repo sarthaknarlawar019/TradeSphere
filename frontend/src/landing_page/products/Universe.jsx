@@ -2,7 +2,7 @@ import React from "react";
 
 function Universe() {
   return (
-    <div className="container mt-5">
+    <div className="container mt-5" id="investment-offerings">
       <div className="row text-center">
         <h1>The TradeSphere Universe</h1>
         <p className="text-muted">

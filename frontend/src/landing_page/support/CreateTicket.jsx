@@ -2,46 +2,46 @@ import React from "react";
 
 function CreateTicket() {
   return (
-    <div className="container">
+    <div className="container" id="ticket-topics">
       <div className="row p-5 mt-5 mb-5">
         <h1 className="fs-5 text-center">
           To create a ticket, select a relevant topic
         </h1>
         <div className="col-4 p-5 mt-2 mb-2">
-          <h4 className="">
+          <h4 id="account-opening">
             <i className="fa-solid fa-circle-plus me-2"></i>Account Opening
           </h4>
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Offline Account Opening
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Company, Partnership and HUF Accounts
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Non-Resident Indian (NRI) Accounts
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Online Account Opening
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Opening
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             TradeSphere IDFC FIRST Bank 3-in-1 Account
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Charges at TradeSphere
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Getting Started
-          </a>
+          </span>
           <br />
         </div>
 
@@ -49,104 +49,104 @@ function CreateTicket() {
           <h4 className="">
             <i className="fa-solid fa-user me-2"></i>Account Settings
           </h4>
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Login and Password Issues
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Profile and Account Details
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Account Modification
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Account Closure
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Security and Two-Factor Authentication
-          </a>
+          </span>
           <br />
         </div>
 
         <div className="col-4 p-5 mt-2 mb-2">
-          <h4>
+          <h4 id="trading-and-investments">
             <i className="fa-solid fa-chart-line me-2"></i>Trading & Investments
           </h4>
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Equity Delivery Trading
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Intraday Trading
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Futures and Options
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Stock Orders and Execution
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Holdings and Positions
-          </a>
+          </span>
           <br />
         </div>
 
         <div className="col-4 p-5 mt-2 mb-2">
-          <h4>
+          <h4 id="funds-console">
             <i className="fa-solid fa-wallet me-2"></i>Funds Console and Coin
           </h4>
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Adding Funds to Your Account
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Withdrawing Funds
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Funds Statement and History
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Understanding Funds Console
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Buying Mutual Funds through Coin
-          </a>
+          </span>
           <br />
         </div>
 
         <div className="col-4 p-5 mt-2 mb-2">
-          <h4>
+          <h4 id="ipo-and-mutual-funds">
             <i className="fa-solid fa-building-columns me-2"></i>IPO and Mutual
             Funds
           </h4>
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Applying for an IPO
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             IPO Allotment Status
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             IPO Payment and UPI Issues
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Mutual Fund Investments
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             SIP and Redemption
-          </a>
+          </span>
           <br />
         </div>
 
@@ -154,25 +154,25 @@ function CreateTicket() {
           <h4>
             <i className="fa-solid fa-file-lines me-2"></i>Console and Reports
           </h4>
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Viewing Trade Reports
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Profit and Loss Statement
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Tax Reports and Documents
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Account Statements
-          </a>
+          </span>
           <br />
-          <a href="" style={{ textDecoration: "none", lineHeight: "2.5" }}>
+          <span className="text-muted" style={{ lineHeight: "2.5" }}>
             Downloading Reports
-          </a>
+          </span>
           <br />
         </div>
       </div>
