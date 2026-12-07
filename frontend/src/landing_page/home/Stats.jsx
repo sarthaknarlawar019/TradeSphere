@@ -20,10 +20,10 @@ function Stats() {
                         trading activities and portfolio information protected.</p>
                 </div>
                 <div className="col-6 p-5">
-                    <img src="media/images/ecosystem.png" style={{width: "90%"}} />
+                    <img src="media/images/ecosystem.png" style={{width: "90%"}} alt="TradeSphere ecosystem" />
                     <div className='text-center'>
-                        <a href="" className='mx-5' style={{textDecoration:"none"}}>Explore More<i className="fa-solid fa-arrow-right-long"></i></a>
-                        <a href="">Start Trading<i className="fa-solid fa-arrow-right-long" style={{textDecoration:"none"}}></i></a>
+                        <a href="/product" className='mx-5' style={{textDecoration:"none"}}>Explore More<i className="fa-solid fa-arrow-right-long"></i></a>
+                        <a href="/signup">Start Trading<i className="fa-solid fa-arrow-right-long" style={{textDecoration:"none"}}></i></a>
                     </div>
                 </div>
             </div>

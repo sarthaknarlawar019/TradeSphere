@@ -12,12 +12,12 @@ function Education() {
              <p>Learn the basics of stock markets, trading strategies and investment concepts.
                         TradeSphere helps you build your market knowledge and make informed decisions.
                     </p>
-                    <a href="" style={{textDecoration:"none"}}>Market Education<i className="fa-solid fa-arrow-right-long"></i></a>
+                    <a href="/about" style={{textDecoration:"none"}}>Market Education<i className="fa-solid fa-arrow-right-long"></i></a>
                     <p className='mt-5'>
                         Explore common trading questions, understand market terminology and
                         learn through practical examples.
                     </p>
-                    <a href="" style={{textDecoration:"none"}}>Trading FAQs<i className="fa-solid fa-arrow-right-long"></i></a>
+                    <a href="/support" style={{textDecoration:"none"}}>Trading FAQs<i className="fa-solid fa-arrow-right-long"></i></a>
                 </div>
             </div>
         </div>

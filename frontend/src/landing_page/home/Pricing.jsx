@@ -11,7 +11,7 @@ function Pricing() {
                         to market insights, stock analysis and portfolio tracking without
                         complicated charges.
                     </p>
-                    <a href="" style={{textDecoration:"none"}}>See pricing<i className="fa-solid fa-arrow-right-long"></i></a>
+                    <a href="/pricing" style={{textDecoration:"none"}}>See pricing<i className="fa-solid fa-arrow-right-long"></i></a>
                 </div>
                 <div className="col-2"></div>
                 <div className="col-6 mb-5">

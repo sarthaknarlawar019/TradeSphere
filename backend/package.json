@@ -8,9 +8,11 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "eslint": "^8.57.1",
     "nodemon": "^3.1.14"
   },
   "dependencies": {
